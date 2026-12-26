@@ -79,7 +79,7 @@ function header(){
       ${ib('prev','ChevronLeft','이전 달','',19)}
       <h1><button data-act="calendar" title="월 선택">${pretty(selected)}</button></h1>
       ${ib('next','ChevronRight','다음 달','',19)}
-      <button class="btn small" data-act="today">이번 달</button>
+      <button class="btn small" data-act="today">${current<startMonth?'시작 월':'이번 달'}</button>
     </div>
     <div class="sheettools">
       <button data-act="undo" id="undo" ${undoStack.length?'':'disabled'} title="마지막 변경 실행 취소">${ic('RotateCcw',15)}실행 취소</button>

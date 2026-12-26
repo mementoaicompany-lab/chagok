@@ -1,7 +1,6 @@
 'use strict';
 const $ = (s, scope = document) => scope.querySelector(s);
 const app = $('#app'), dialog = $('#dialog');
-const storeKey = 'chagok.ledger.v1';
 let today = new Date();
 const pad = n => String(n).padStart(2, '0');
 const ym = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}`;
@@ -37,6 +36,13 @@ const tile = k => `<span class="tile" style="--c:${cats[k][2]};--bg:${cats[k][3]
 const emptyBook = () => ({version:1,entries:[],budgets:{},goals:[],balances:{}});
 const within = (n,min,max) => Number.isSafeInteger(n)&&n>=min&&n<=max;
 const validMonth = v => typeof v==='string' && /^(19|20|21)\d\d-(0[1-9]|1[0-2])$/.test(v);
+// A bookmarked start month opens its own book without replacing another ledger.
+// Revisiting the link reads the saved book, even after a change of year.
+const requestedStart = new URLSearchParams(location.search).get('start');
+const startMonth = validMonth(requestedStart) ? requestedStart : '';
+const bookSuffix = startMonth ? '.start.' + startMonth : '';
+const storeKey = 'chagok.ledger.v1' + bookSuffix;
+const homeMonth = () => current < startMonth ? startMonth : current;
 const safeText = (v,max=180) => typeof v==='string' && v.length<=max;
 const validId = v => safeText(v,100)&&/^[\w-]+$/.test(v);
 const limit = 9999999999999;
@@ -83,19 +89,26 @@ function checked(book) {
   }
   return out;
 }
-let book, raw=null, keyBundle=null, demo=true, temporary=false, mask=false, selected=current;
+let book, raw=null, keyBundle=null, demo=true, temporary=false, mask=false, selected=homeMonth();
 let previewFile=null;
 let filter='all', query='', allMonths=false, showCount=60, calendarYear;
 let toastTimer, modalAction, busy=false;
-const lockBus=typeof BroadcastChannel==='function'?new BroadcastChannel('chagok.lock.v1'):null;
+const lockBus=typeof BroadcastChannel==='function'?new BroadcastChannel('chagok.lock.v1'+bookSuffix):null;
 if(lockBus)lockBus.onmessage=e=>{if(e.data==='lock'&&keyBundle)location.reload()};
 function refreshDate(){
   const now=new Date();
   if(now.toDateString()===today.toDateString())return;
-  const wasCurrent=selected===current;
+  const wasCurrent=selected===homeMonth();
+  const previousDay=defaultDay();
   today=now;
   current=ym(now);
-  if(!dialog.open&&wasCurrent&&!hasDrafts())selected=current;
+  if(!dialog.open&&wasCurrent&&!hasDrafts()){
+    selected=homeMonth();
+    // Keep empty entry fields on today's date if the tab stayed open overnight.
+    for(const [key,d] of drafts){
+      if(key.startsWith(selected+'/')&&d.day===previousDay)d.day=defaultDay();
+    }
+  }
   if(book&&!dialog.open)draw();
 }
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)refreshDate()});
@@ -111,8 +124,8 @@ function readBook() {
   try {
     raw=localStorage.getItem(storeKey);
     temporary=false;
-    demo=raw===null;
-    const value=demo?demoBook(today):JSON.parse(raw);
+    demo=raw===null&&!startMonth;
+    const value=raw!==null?JSON.parse(raw):demo?demoBook(today):emptyBook();
     if (value.locked===true) return lockScreen();
     book=checked(value);
     draw();
@@ -324,6 +337,7 @@ function settings(start=false){
   }
   modal(start?'내 가계부 시작하기':'설정 및 백업',`
     <p class="helper">${demo?'지금 보고 있는 금액은 모두 예시입니다. 내 가계부를 시작하면 예시는 사라집니다.':'이 브라우저에만 저장됩니다. 사이트 데이터를 지우거나 기기를 바꾸기 전에 파일로 백업해 주세요.'}</p>
+    ${startMonth?`<p class="helper">${pretty(startMonth)}부터 쓰는 가계부입니다. 같은 북마크로 열면 저장한 기록이 유지됩니다.</p>`:''}
     ${demo&&(book.layout||Object.keys(book.balances).length||personalDraft().entries.length+personalDraft().goals.length)?rowButton('keep','Check','직접 입력한 기록으로 시작','직접 쓴 거래, 자산·대출, 목표와 표 순서를 저장'):''}
     ${demo?rowButton('new','BookOpen','빈 가계부로 시작','오늘부터 직접 기록하기'):''}
     ${rowButton('import','FolderOpen',demo?'기존 가계부 가져오기':'백업 파일 가져오기','차곡 JSON 파일을 선택하거나 화면 위에 끌어 놓으세요')}
@@ -360,7 +374,7 @@ function exitPreview(){
     clearSession();
     closeDialog();
     mask=false;
-    selected=current;
+    selected=homeMonth();
     resetFilter();
     readBook();
   };
@@ -382,7 +396,7 @@ function newBook(next=emptyBook(),importedKey=null,notes=[],first=false) {
   const statementMonths=Object.keys(next.balances||{});
   const importing=next.entries.length||next.goals.length||Object.keys(next.budgets).length||statementMonths.length;
   const months=[...new Set([...next.entries.map(e=>e.month),...statementMonths])].sort();
-  const targetMonth=months.includes(current)?current:months.at(-1)||current;
+  const targetMonth=months.includes(homeMonth())?homeMonth():months.at(-1)||homeMonth();
   previewFile=demo&&!first&&importing&&!importedKey&&!hasDrafts()&&!undoStack.length?{data:next,month:targetMonth}:null;
   modal(importing&&!first?'가계부 가져오기':'내 가계부 시작',`
     ${importing?`<div class="review"><b>거래 ${fmt(next.entries.length)}건 · 목표 ${fmt(next.goals.length)}개${statementMonths.length?` · 자산·대출 ${statementMonths.length}개월`:''}</b>${months.length?`<p>${pretty(months[0])} ~ ${pretty(months.at(-1))} 중 ${months.length}개월</p>`:''}
@@ -483,7 +497,7 @@ async function action(a,v,id){
     case 'calprev':pickPeriod(Math.max(1900,calendarYear-1));break;
     case 'calnext':pickPeriod(Math.min(2199,calendarYear+1));break;
     case 'pick':go(v);break;
-    case 'today':go(current);break;
+    case 'today':go(homeMonth());break;
     case 'prev':case 'next':go(offset(selected,a==='prev'?-1:1));break;
     case 'close':closeDialog();break;
     case 'mask':foldBalances();mask=!mask;closeDialog();draw();break;
@@ -523,7 +537,7 @@ async function action(a,v,id){
       <p class="fineprint">${demo?'직접 입력한 내용도 예시 내역과 함께 저장됩니다.':'파일을 다른 사람과 공유하지 않도록 주의하세요.'}</p>`);break;
     case 'csv':csv();break;
     default:await sheetAction(a,v,id);break;
-    case 'backup':download(demo||temporary?JSON.stringify(book):raw,`차곡-${demo?'예시-':''}백업-${current}-${pad(today.getDate())}.json`,'application/json');break;
+    case 'backup':download(demo||temporary||raw===null?JSON.stringify(book):raw,`차곡-${demo?'예시-':''}백업-${current}-${pad(today.getDate())}.json`,'application/json');break;
   }
 }
 function reportError(err){
