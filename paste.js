@@ -26,29 +26,7 @@ function parseLedgerPaste(raw, month, defaultDay = 0) {
     throw Error('날짜는 1일부터 ' + last + '일까지 입력해 주세요. 날짜를 모르면 빈칸으로 남겨 주세요.');
   }
 
-  const text = String(raw ?? '').replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n');
-  let quoted = false, cell = '', cells = [], row = 1, start = 1;
-  const lines = [];
-  for (let i = 0; i <= text.length; i++) {
-    const c = i === text.length ? '\n' : text[i];
-    if (quoted) {
-      if (c !== '"') cell += c;
-      else if (text[i + 1] === '"') { cell += '"'; i++; }
-      else if (i + 1 === text.length || /[\t\n]/.test(text[i + 1])) quoted = false;
-      else throw Error(start + '행의 따옴표를 확인해 주세요.');
-    } else if (!cell && c === '"') quoted = true;
-    else if (c === '\t' || c === '\n') {
-      cells.push(cell.trim());
-      cell = '';
-      if (c === '\n') {
-        if (cells.some(Boolean)) lines.push({start, cells});
-        cells = [];
-        start = row + 1;
-      }
-    } else cell += c;
-    if (c === '\n') row++;
-  }
-  if (quoted) throw Error(start + '행에 닫히지 않은 따옴표가 있어요.');
+  const lines = splitLedgerRows(raw);
 
   function label(value) {
     const s = value.replace(/\s+/g, '').replace(/\(원\)$/, '');
@@ -97,4 +75,32 @@ function parseLedgerPaste(raw, month, defaultDay = 0) {
       throw Error(start + '행에서 확인해 주세요. ' + e.message);
     }
   });
+}
+
+function splitLedgerRows(raw) {
+  const text = String(raw ?? '').replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n');
+  let quoted = false, cell = '', cells = [], row = 1, start = 1;
+  const lines = [];
+  for (let i = 0; i <= text.length; i++) {
+    const c = i === text.length ? '\n' : text[i];
+    if (quoted) {
+      if (c !== '"') cell += c;
+      else if (text[i + 1] === '"') { cell += '"'; i++; }
+      else if (i + 1 === text.length || /[\t\n]/.test(text[i + 1])) quoted = false;
+      else throw Error(start + '행의 따옴표를 확인해 주세요.');
+    } else if (!cell && c === '"') quoted = true;
+    else if (c === '\t' || c === '\n') {
+      cells.push(cell.trim());
+      cell = '';
+      if (c === '\n') {
+        if (cells.some(Boolean)) lines.push({start, cells});
+        cells = [];
+        start = row + 1;
+      }
+    } else cell += c;
+    if (c === '\n') row++;
+  }
+  if (quoted) throw Error(start + '행에 닫히지 않은 따옴표가 있어요.');
+
+  return lines;
 }

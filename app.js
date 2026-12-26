@@ -48,10 +48,26 @@ function checked(book) {
     if(!v) bad();
     const {id,month,day,type,cat,title,amount,note,paid}=v;
     if (!validId(id)||ids.has(id)||!validMonth(month)||!within(day,0,days(month))||
-        !(type==='expense'?spending.includes(cat):['fixed','income'].includes(type)&&cat===type)||
+        !(type==='flow'?flowCats.includes(cat):type==='expense'?spending.includes(cat):['fixed','income'].includes(type)&&cat===type)||
         !safeText(title)||!title.trim()||!within(amount,-limit,limit)||!safeText(note,600)||typeof paid!=='boolean') bad();
     ids.add(id);
-    out.entries.push({id,month,day,type,cat,title,amount,note,paid});
+    const item={id,month,day,type,cat,title,amount,note,paid};
+    if(type==='flow'){
+      if(!flowCats.includes(cat)||!flowStates.includes(v.status)||amount<=0||paid!==(v.status==='done'))bad();
+      item.status=v.status;
+    }
+    if(v.highlight===true)item.highlight=true;
+    if(v.rank!==undefined){
+      if(!within(v.rank,0,1000000))bad();
+      item.rank=v.rank;
+    }
+    out.entries.push(item);
+
+  }
+  if(book.layout!==undefined){
+    if(!Array.isArray(book.layout)||book.layout.length!==defaultLayout.length||
+      new Set(book.layout).size!==defaultLayout.length||!book.layout.every(k=>defaultLayout.includes(k)))bad();
+    out.layout=book.layout.slice();
   }
   for (const [k,v] of Object.entries(book.budgets)){
     if(!validMonth(k)||!within(v,1,limit)) bad();
@@ -126,7 +142,7 @@ function summary(m=selected) {
   const expense=rows.filter(e=>e.type==='expense');
   const income=sum(rows.filter(e=>e.type==='income'));
   const total=sum(fixed)+sum(expense);
-  return {rows,fixed,expense,income,total,budget:book.budgets[m]||0};
+  return {rows,fixed,expense,income,total,flows:flowSummary(rows),budget:book.budgets[m]||0};
 }
 const cash = n=>mask?'•••••원':won(n);
 const brand = () => `<button class="brand" data-act="page" data-val="month" aria-label="차곡 첫 화면"><img src="./mark.svg" alt="" width="33" height="33">차곡</button>`;
@@ -134,7 +150,7 @@ function series(m) {
   const arr=Array(days(m)).fill(0);
   let unknown=0;
   for(const e of rowsIn(m)) {
-    if(e.type==='income'||(e.type==='fixed'&&!e.paid)) continue;
+    if(e.type==='income'||e.type==='flow'||(e.type==='fixed'&&!e.paid)) continue;
     if(!e.day) {unknown++;continue}
     arr[e.day-1]+=e.amount;
   }
@@ -166,7 +182,7 @@ function chart() {
   const labels=Array.from({length:Math.round((top-base)/step)+1},(_,i)=>top-step*i);
   const visible=all.some(Boolean)&&!mask;
   return `<section class="panel trend">
-    <div class="sectionhead"><h2>누적 지출 추이 ${ib('explain','Info','추이 계산 기준','',16)}</h2>
+    <div class="sectionhead"><h2>누적 생활비 추이 ${ib('explain','Info','추이 계산 기준','',16)}</h2>
     <div class="legend"><span>이번 달</span><span>지난달</span></div></div>
     <div class="plot" tabindex="${visible?0:-1}" role="img" aria-label="${visible?`이번 달 누적 납부액 ${cash(now.values.at(-1))}. 좌우 방향키로 날짜별 비교`:'지출 그래프'}">
       ${labels.map(v=>`<div class="gridline" style="top:${y(v)}%"><span>${mask?'':axisMoney(v)}</span></div>`).join('')}
@@ -204,9 +220,9 @@ function listPage() {
   return `<section class="panel listpanel">
     <div class="listh"><button class="btn small" data-act="export" data-val="list">검색 결과 CSV</button><label class="search">${ic('Search',17)}<input type="search" id="query" value="${esc(query)}" placeholder="항목, 메모 검색" aria-label="항목, 메모 검색"></label></div>
     <div class="listtools"><div class="filters">
-    ${[['all','전체'],['expense','소비지출'],['fixed','고정지출'],['income','수입']].map(([v,t])=>`<button class="${filter===v?'selected':''}" data-act="filter" data-val="${v}">${t}</button>`).join('')}</div>
+    ${[['all','전체'],['expense','소비지출'],['fixed','고정지출'],['income','일반 수입'],['flow','입출금 일정']].map(([v,t])=>`<button class="${filter===v?'selected':''}" data-act="filter" data-val="${v}">${t}</button>`).join('')}</div>
     <div class="inline">
-    <select aria-label="카테고리 선택" id="filtercat" class="inputmini"><option value="all">모든 분류</option>${spending.map(k=>`<option ${filter===k?'selected':''} value="${k}">${cats[k][0]}</option>`).join('')}</select>
+    <select aria-label="카테고리 선택" id="filtercat" class="inputmini"><option value="all">모든 분류</option>${[...flowCats,...spending].map(k=>`<option ${filter===k?'selected':''} value="${k}">${cats[k][0]}</option>`).join('')}</select>
     <select aria-label="조회 기간" id="period" class="inputmini"><option value="month">${pretty(selected)}</option><option value="all" ${allMonths?'selected':''}>전체 기간</option></select></div></div>
     <div id="results">${results()}</div>
   </section>`;
@@ -215,19 +231,20 @@ const dayName = e=>e.day?`${+e.month.slice(5)}월 ${e.day}일`:`${+e.month.slice
 function filtered() {
   return (allMonths?[...book.entries]:rowsIn()).reverse()
     .filter(e=>(filter==='all'||e.type===filter||e.cat===filter)&&
-    (e.title+' '+e.note+' '+cats[e.cat][0]).toLowerCase().includes(query.trim().toLowerCase()))
+    (e.title+' '+e.note+' '+cats[e.cat][0]+' '+(e.type==='flow'?stateLabel(e)+(e.cat==='rent'?' 임대료':''):'')).toLowerCase().includes(query.trim().toLowerCase()))
     .sort((a,b)=>b.month.localeCompare(a.month)||b.day-a.day);
 }
 function results(){
   const rows=filtered();
   const income=sum(rows.filter(e=>e.type==='income'));
-  const spent=sum(rows.filter(e=>e.type!=='income'));
-  return `<div class="resultinfo"><span>총 ${fmt(rows.length)}건</span><span>수입 <b>${cash(income)}</b></span><span>지출 <b>${cash(spent)}</b></span></div>
+  const spent=sum(rows.filter(e=>['fixed','expense'].includes(e.type)));
+  const flows=flowSummary(rows);
+  return `<div class="resultinfo"><span>총 ${fmt(rows.length)}건</span><span>일반 수입 <b>${cash(income)}</b></span><span>생활비 <b>${cash(spent)}</b></span>${flows.rows.length?`<span>월세 − 대출 (완료) <b>${cash(flows.net)}</b></span>`:''}</div>
   ${rows.slice(0,showCount).map(e=>`<button class="tx" data-act="edit" data-id="${e.id}">
     <span class="txdate">${allMonths?e.month.slice(0,4)+'년 ':''}${dayName(e)}</span>
     <span class="catname">${tile(e.cat)}${cats[e.cat][0]}</span>
     <span class="txname">${esc(e.title)}${e.note?`<small>${esc(e.note)}</small>`:''}</span>
-    <span class="txamount ${e.type==='income'?'green':''}">${e.type==='income'&&e.amount>0?'+':''}${cash(e.amount)}${e.type==='fixed'?`<small>${e.paid?'납부 완료':'납부 미확인'}</small>`:''}</span>
+    <span class="txamount ${e.type==='income'||isInflow(e.cat)?'green':''}">${!mask&&signedValue(e)>0&&(e.type==='income'||e.type==='flow')?'+':''}${cash(signedValue(e))}${e.type==='fixed'?`<small>${e.paid?'납부 완료':'납부 미확인'}</small>`:e.type==='flow'?`<small>${stateLabel(e)}</small>`:''}</span>
     ${ic('ChevronRight',16)}</button>`).join('')||`<div class="empty"><p>조건에 맞는 내역이 없어요.</p><button data-act="${query||filter!=='all'?'clearfilter':'add'}" class="textbtn">${query||filter!=='all'?'검색 조건 초기화':'입력란으로 이동'}</button></div>`}
   ${rows.length>showCount?`<button data-act="more" class="copy">더 보기 ${ic('ChevronDown',15)}</button>`:''}`;
 }
@@ -235,13 +252,14 @@ function yearPage() {
   const list=Array.from({length:12},(_,i)=>({m:selected.slice(0,5)+pad(i+1),...summary(selected.slice(0,5)+pad(i+1))}));
   const income=list.reduce((t,r)=>t+r.income,0), spent=list.reduce((t,r)=>t+r.total,0);
   const max=Math.max(...list.map(r=>r.total),1);
+  const net=income-spent+list.reduce((total,r)=>total+r.flows.net,0);
   return `<section class="panel annual"><button class="btn small" data-act="export" data-val="year">연간 CSV</button><div class="totals">
-    ${[['총수입',income],['총지출',spent],['수입 − 지출',income-spent]].map(([l,v])=>`<div>${l}<b>${cash(v)}</b></div>`).join('')}
+    ${[['일반 수입',income],['생활비',spent],['월세 입금 완료',sum(list.flatMap(r=>r.flows.rent.done))],['대출 출금 완료',sum(list.flatMap(r=>r.flows.loan.done))],['수입 − 생활비 + 월세 − 대출',net]].map(([l,v])=>`<div>${l}<b>${cash(v)}</b></div>`).join('')}
   </div>
-  <div class="yearrow tableheader"><span>월</span><span>수입</span><span>고정지출</span><span>소비지출</span><span>총지출</span><span>월별 지출 비교</span></div>
+  <div class="yearrow tableheader"><span>월</span><span>일반 수입</span><span>월세 입금</span><span>대출 출금</span><span>생활비</span><span class="yearpart">고정지출</span><span class="yearpart">소비지출</span><span class="comparison">생활비 비교</span></div>
   ${list.map(r=>`<button class="yearrow" data-act="pick" data-val="${r.m}">
-    <b>${+r.m.slice(5)}월</b><span>${cash(r.income)}</span><span>${cash(sum(r.fixed))}</span><span>${cash(sum(r.expense))}</span>
-    <strong>${cash(r.total)}</strong><span class="track"><i style="width:${mask?0:Math.max(0,r.total/max*100)}%"></i></span>${ic('ChevronRight',16)}
+    <b>${+r.m.slice(5)}월</b><span>${cash(r.income)}</span><span>${cash(sum(r.flows.rent.done))}</span><span>${cash(sum(r.flows.loan.done))}</span>
+    <strong>${cash(r.total)}</strong><span class="yearpart">${cash(sum(r.fixed))}</span><span class="yearpart">${cash(sum(r.expense))}</span><span class="track comparison"><i style="width:${mask?0:Math.max(0,r.total/max*100)}%"></i></span>${ic('ChevronRight',16)}
   </button>`).join('')}</section>`;
 }
 function resetFilter(){filter='all';query='';showCount=60}
@@ -249,6 +267,7 @@ function closeDialog() {
   if(dialog.open)dialog.close();
   dialog.innerHTML='';
   modalAction=null;
+  replaceImported=null;
 }
 function modal(title,body,submit,onSubmit,{remove='',narrow=false}={}){
   modalAction=onSubmit;
@@ -292,9 +311,9 @@ function copyFixed(){
 function settings(start=false){
   modal(start?'내 가계부 시작하기':'설정 및 백업',`
     <p class="helper">${demo?'지금 보고 있는 금액은 모두 예시입니다. 내 가계부를 시작하면 예시는 사라집니다.':'이 브라우저에만 저장됩니다. 사이트 데이터를 지우거나 기기를 바꾸기 전에 파일로 백업해 주세요.'}</p>
-    ${demo&&personalDraft().entries.length+personalDraft().goals.length?rowButton('keep','Check','직접 입력한 기록으로 시작','예시를 빼고 새로 쓴 거래와 목표만 저장'):''}
+    ${demo&&(book.layout||personalDraft().entries.length+personalDraft().goals.length)?rowButton('keep','Check','직접 입력한 기록으로 시작','직접 쓴 거래, 목표와 표 순서만 저장'):''}
     ${demo?rowButton('new','BookOpen','빈 가계부로 시작','오늘부터 직접 기록하기'):''}
-    ${rowButton('import','FolderOpen',demo?'기존 가계부 가져오기':'백업 파일 가져오기','차곡 JSON 파일을 이 브라우저에서 열기')}
+    ${rowButton('import','FolderOpen',demo?'기존 가계부 가져오기':'백업 파일 가져오기','차곡 JSON 파일을 선택하거나 화면 위에 끌어 놓으세요')}
     ${demo?'':rowButton('backup','Download','전체 백업 저장',keyBundle?'잠긴 JSON 파일로 다운로드':'모든 내역과 목표를 JSON 파일로 다운로드')}
     ${demo?'':rowButton('security','LockKeyhole',keyBundle?'잠금 비밀번호 변경':'비밀번호 설정','가계부를 암호화하고 다시 열 때 잠금')}
     ${keyBundle?rowButton('lock','LockKeyholeOpen','지금 잠그기'):''}
@@ -355,10 +374,27 @@ async function decrypt(input,pw) {
     return {data:checked(data),keyBundle};
   }catch{throw Error('비밀번호가 틀리거나 파일이 손상되었습니다.')}
 }
-$('#file').addEventListener('change',async e=>{
+$('#file').addEventListener('change',e=>{
   const file=e.target.files[0];
-  if(!file)return;
   e.target.value='';
+  if(file)readImport(file);
+});
+document.addEventListener('dragover',e=>{
+  if(!e.dataTransfer?.types.includes('Files'))return;
+  e.preventDefault();
+  e.dataTransfer.dropEffect=book&&!busy?'copy':'none';
+});
+document.addEventListener('drop',e=>{
+  if(!e.dataTransfer?.types.includes('Files'))return;
+  e.preventDefault();
+  if(!book||busy)return;
+  const files=e.dataTransfer.files;
+  if(files.length!==1||!files[0].name.toLowerCase().endsWith('.json'))return tell('차곡 JSON 파일 하나만 끌어 놓아 주세요.');
+  if(dialog.open&&!$('[data-act=import]',dialog))return;
+  readImport(files[0]);
+});
+async function readImport(file){
+  if(!book||busy)return;
   try {
     if(file.size>16000000)throw Error('16MB보다 큰 파일은 가져올 수 없어요.');
     const obj=JSON.parse(await file.text());
@@ -366,14 +402,14 @@ $('#file').addEventListener('change',async e=>{
     if(obj?.locked===true){
       modal('백업 잠금 해제','<label class="field"><span>백업 비밀번호</span><input type="password" required autofocus name="password" autocomplete="current-password"></label>','확인',async f=>{
         const x=await decrypt(obj,f.get('password'));
-        newBook(x.data,x.keyBundle);
+        reviewImport(x.data,x.keyBundle);
       });
     }else{
       const notes=Array.isArray(obj?.importNotes)?obj.importNotes.filter(t=>safeText(t,500)).slice(0,10):[];
-      newBook(checked(obj),null,notes);
+      reviewImport(checked(obj),null,notes);
     }
   }catch(err){modal('파일을 열 수 없습니다',`<p>${err instanceof SyntaxError?'올바른 JSON 백업 파일을 선택해 주세요.':esc(err.message)}</p>`+rowButton('import','FolderOpen','다른 파일 선택'))}
-});
+}
 function download(content,name,type) {
   const url=URL.createObjectURL(new Blob([content],{type}));
   const a=document.createElement('a');
@@ -384,8 +420,8 @@ function csv(){
   const year=exportScope==='year';
   const rows=exportScope==='list'?filtered():year?book.entries.filter(e=>e.month.startsWith(selected.slice(0,4))):rowsIn();
   if(!rows.length)throw Error('내보낼 내역이 없습니다.');
-  const lines=[['월','일','구분','분류','항목','금액(원)','납부 상태','메모'],...rows.map(e=>[
-    e.month,e.day||'미정',{expense:'소비지출',fixed:'고정지출',income:'수입'}[e.type],cats[e.cat][0],e.title,e.amount,e.type==='fixed'?(e.paid?'납부 완료':'납부 미확인'):'',e.note])];
+  const lines=[['월','일','구분','분류','항목','금액(원)','상태','메모'],...rows.map(e=>[
+    e.month,e.day||'미정',{expense:'소비지출',fixed:'고정지출',income:'일반 수입',flow:'입출금 일정'}[e.type],cats[e.cat][0],e.title,signedValue(e),e.type==='flow'?stateLabel(e):e.type==='fixed'?(e.paid?'납부 완료':'납부 미확인'):'',e.note])];
   const cell=v=>typeof v==='number'?String(v):`"${String(v).replace(/^[\s]*[=+\-@\t\r]/,s=>"'"+s).replace(/"/g,'""')}"`;
   const suffix=exportScope==='list'&&allMonths?'전체':year?selected.slice(0,4):selected;
   download('\uFEFF'+lines.map(r=>r.map(cell).join(',')).join('\r\n'),`차곡-${suffix}${demo?'-예시':''}.csv`,'text/csv;charset=utf-8');
@@ -406,17 +442,19 @@ async function action(a,v,id){
     case 'clearfilter':resetFilter();refreshList();break;
     case 'more':showCount+=60;$('#results').innerHTML=results();break;
     case 'copy':copyFixed();break;
+    case 'copyFlow':copyFlow();break;
+    case 'swapImport':replaceImported?.();break;
     case 'keep':newBook(personalDraft(),null,[],true);break;
     case 'explain':{
       const {unknown}=series(selected);
-      modal('지출 계산 기준',`<div class="guide"><b>이번 달 총지출</b><p>소비지출과 고정지출의 합입니다. 납부 전 고정비도 포함하며, 지난달 전체 금액과 비교합니다.</p>
-      <b>누적 지출 추이</b><p>날짜가 있는 소비지출과 납부 완료한 고정비를 일별로 누적합니다. 이번 달은 오늘까지 표시합니다. ${unknown?`날짜 미정 ${unknown}건은 그래프에서 제외했어요.`:''}</p>
-      <b>수입과 남은 금액</b><p>연간 리포트에서 확인할 수 있어요. 수입에서 총지출을 뺀 금액입니다.</p></div>`);
+      modal('금액 계산 기준',`<div class="guide"><b>월세와 대출</b><p>입금 완료한 월세에서 출금 완료한 대출금을 빼서 차액을 구합니다. 미수·미납과 아직 확인하지 않은 일정은 각각 받을 돈과 나갈 돈으로 표시합니다. 날짜가 지나도 자동으로 완료되지 않아요.</p>
+      <b>생활비와 예산</b><p>소비지출과 납부 전 항목을 포함한 고정지출의 합입니다. 일반 수입과 생활비는 입출금 일정과 별도로 계산합니다. 카드대금은 소비 내역에 다시 더하지 않습니다.</p>
+      <b>생활비 누적 추이</b><p>소비지출과 납부한 고정비를 날짜별로 더합니다. 이번 달은 오늘까지 표시합니다. ${unknown?`날짜 미정 ${unknown}건은 그래프에서 제외했어요.`:''}</p></div>`);
       break;
     }
     case 'settings':settings();break;
     case 'start':settings(true);break;
-    case 'new':newBook();break;
+    case 'new':newBook({...emptyBook(),layout:book.layout});break;
     case 'import':$('#file').click();break;
     case 'security':modal('잠금 비밀번호 설정',passwordFields(false),'저장',async f=>{
       const key=await makeKey(f);

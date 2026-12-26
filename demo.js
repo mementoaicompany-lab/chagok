@@ -65,12 +65,18 @@ function demoBook(today) {
     const month = last.getFullYear() + '-' + String(last.getMonth() + 1).padStart(2, '0');
     const cutoff = back === 0 ? today.getDate() : last.getDate();
     budgets[month] = 1650000;
+    const notes={
+      '인터넷 요금':'결합 할인','휴대폰 요금':'자동이체','아파트 관리비':'공과금 포함','정기 후원':'매월 26일',
+      '월급':'급여 통장','마트 장보기':'주말 식재료','아이스 라테':'텀블러 할인','쌀국수와 춘권':'점심',
+      '교통카드 충전':'정기권','세탁 세제와 섬유유연제':'리필용','친구 결혼 축의금':'예식장',
+      '도예 원데이 클래스':'재료비 포함','동네 빵집':'포장','욕실 매트와 수건':'온라인 주문'
+    };
     function add(day, type, cat, title, amount) {
       day = Math.min(day, last.getDate());
       if (type !== 'fixed' && day > cutoff) return;
       entries.push({
         id: 'demo-' + entries.length, month, day, type, cat, title, amount,
-        note: '', paid: day <= cutoff
+        note: notes[title]||'', paid: day <= cutoff
       });
     }
     add(1, 'income', 'income', '월급', 3200000);
@@ -79,7 +85,23 @@ function demoBook(today) {
       add(day, 'fixed', 'fixed', title, price + utility);
     });
 
-    // Vary timing as well as ticket sizes so month-to-month comparisons are visible.
+    // Example properties and cash flows are fictional.
+    const schedule=[
+      [0,'rent','솔빛빌라 202호',650000,'지난달 잔금',back?'done':'late'],
+      [3,'rent','푸른마을 301호',950000,'관리비 별도'],
+      [7,'loan','푸른마을 담보대출',585000,'매월 자동이체'],
+      [12,'rent','달빛상가 1층',1250000,'부가세 포함'],
+      [19,'loan','상가 대출이자',470000,'이자 전용 계좌'],
+      [23,'card','생활비 카드',714300,'주거래 통장'],
+      [28,'rent','솔빛빌라 202호',650000,'입금일 변경'],
+      [31,'loan','솔빛빌라 원리금',495000,'출금 전 잔액 확인',back?'done':'check']
+    ];
+    for(let [day,cat,title,amount,note,status] of schedule){
+      day=Math.min(day,last.getDate());
+      status=status||(day<=cutoff?'done':'planned');
+      entries.push({id:'demo-'+entries.length,month,day,type:'flow',cat,title,amount,note,status,paid:status==='done'});
+    }
+    // Vary expenses across months for the spending chart.
     const factor = [1, 1.07, 0.89, 1.13, 0.98, 0.86, 1.03, 1.15, 0.94, 0.91, 1.06, 0.96][back];
     expenses.forEach(([day, cat, title, price], i) => {
       if (back) {
