@@ -85,8 +85,8 @@ function flowTable(){
         ${!demo&&!book.entries.some(e=>e.type==='flow')?`<button class="copyold" data-act="import">${ic('FolderOpen',13)}일정 가져오기</button>`:''}
         ${copy?`<button class="copyold" data-act="copyFlow" title="지난달 월세와 대출 불러오기">${ic('Copy',13)}지난달 불러오기</button>`:''}
       </span></h2>
-    <div class="line colnames"><span></span><span>날짜</span><span>구분</span><span>건물명 · 항목</span><span>금액</span><span>상태</span><span>메모</span><span></span></div>
-    <div class="filled">${rows.map(flowRow).join('')}</div>
+    <div class="line colnames"><span></span><span>날짜</span><span>구분</span><span class="texthead schedulehead"><b>건물명 ·&nbsp;</b>항목</span><span class="moneyhead">금액</span><span>상태</span><span class="texthead">메모</span><span></span></div>
+    ${filledRows(rows,flowRow)}
     ${flowRow()}
   </section>`;
 }
@@ -128,23 +128,31 @@ function missingFlows(incoming,existing){
 }
 function reviewImport(incoming,key=null,notes=[]){
   const flows=incoming.entries.filter(e=>e.type==='flow');
-  if(demo||!flows.length)return newBook(incoming,key,notes);
+  const hasBalances=Object.keys(incoming.balances||{}).length;
+  if(demo||(!flows.length&&!hasBalances))return newBook(incoming,key,notes);
+  const extra=missingBalances(incoming,book), count=Object.keys(extra).length;
   const add=missingFlows(incoming,book);
   const skipped=flows.length-add.length;
   replaceImported=()=>newBook(incoming,key,notes);
-  modal('입출금 일정 가져오기',`
+  const title=hasBalances?'누락된 기록 가져오기':'입출금 일정 가져오기';
+  const label=count?(add.length?'일정과 자산·대출 추가':'자산·대출만 추가'):(add.length?'입출금 일정만 추가':'닫기');
+  modal(title,`
+    ${hasBalances?`<div class="review"><b>자산·대출 ${count?count+'개월 추가':'추가할 기록 없음'}</b><p>비어 있는 항목만 채우며, 잔액·금리·메모는 접힌 상태로 유지합니다.</p></div>`:''}
     <div class="review"><b>새 일정 ${fmt(add.length)}건${skipped?` · 중복 ${fmt(skipped)}건 제외`:''}</b>
     <p>${flowCats.map(k=>[labels(k),add.filter(e=>e.cat===k).length]).filter(x=>x[1]).map(([name,n])=>`${name} ${n}건`).join(' · ')||'추가할 일정이 없습니다.'}</p>
     ${add.length?`<details><summary>추가할 일정 확인</summary><ul>${add.map(e=>`<li>${e.month} · ${labels(e.cat)} · ${esc(e.title)} · ${cash(e.amount)}</li>`).join('')}</ul></details>`:''}
     </div>
     <p class="helper">지금 쓰는 가계부의 거래, 메모, 예산과 잠금 설정은 그대로 유지됩니다. 계좌 기록을 확인한 뒤 상태를 완료로 바꾸세요.</p>
     <button type="button" class="textbtn replacefile" data-act="swapImport">가계부 전체 교체로 전환</button>`,
-    add.length?'입출금 일정만 추가':'닫기',async()=>{
-      if(!add.length)return closeDialog();
-      await record(next=>next.entries.push(...add));
+    label,async()=>{
+      if(!add.length&&!count)return closeDialog();
+      await record(next=>{
+        next.entries.push(...add);
+        mergeBalances(next,extra);
+      });
       closeDialog();
       redrawTables(['flow']);
-      announce(`입출금 일정 ${fmt(add.length)}건을 추가했어요`);
+      announce(count?'누락된 기록을 추가했어요. 자산·대출 현황을 펼쳐 확인하세요.':`입출금 일정 ${fmt(add.length)}건을 추가했어요`);
     });
 }
 

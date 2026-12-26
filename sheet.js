@@ -21,6 +21,7 @@ function personalDraft(){
   const next=emptyBook();
   if(!book)return next;
   if(book.layout)next.layout=book.layout.slice();
+  next.balances=structuredClone(book.balances);
   next.entries=book.entries.filter(e=>!e.id.startsWith('demo-'));
   next.goals=book.goals.filter(e=>!e.id.startsWith('demo-'));
   const original=demoBook(today);
@@ -67,7 +68,7 @@ function startButton(){
     <button data-act="savePreview" class="startbtn">이 브라우저에 저장</button>`;
   if(!demo)return `<span class="saved">${ic('CheckCheck',16)}자동 저장</span>`;
   const ready=personalDraft();
-  const hasNew=ready.layout||ready.entries.length+ready.goals.length+Object.keys(ready.budgets).length;
+  const hasNew=ready.layout||Object.keys(ready.balances).length||ready.entries.length+ready.goals.length+Object.keys(ready.budgets).length;
   return `<button data-act="start" class="example" title="새로고침하면 예시 변경 사항이 사라집니다"><i></i>예시 모드 ${ic('ChevronDown',13)}</button>
     <button data-act="${hasNew?'keep':'start'}" class="startbtn">${hasNew?'입력한 기록 저장':'내 가계부 시작'}</button>`;
 }
@@ -99,27 +100,27 @@ function overview(){
   const {total,income,budget,flows:f,expense}=summary();
   const part=(k,name,n,sub)=>`<button class="metric ${k}${!n&&f[k]?.open.length?' pending':''}" data-act="jump" data-val="${k}"><span>${name}</span><strong>${cash(n)}</strong><small>${sub}</small></button>`;
   const outstanding=(a,name)=>a.open.length?`${name} ${cash(sum(a.open))}`:a.done.length?'모두 완료':'등록된 일정 없음';
-  return `${part('rent','월세 입금 완료',sum(f.rent.done),outstanding(f.rent,'받을 돈'))}
-    ${part('loan','대출 출금 완료',sum(f.loan.done),outstanding(f.loan,'나갈 돈'))}
-    <div class="metric net${!f.rent.done.length&&!f.loan.done.length&&(f.rent.open.length||f.loan.open.length)?' pending':''}"><span>월세 − 대출 ${ib('explain','Info','금액 계산 기준','',13)}</span><strong>${cash(f.net)}</strong><small>예상 차액 ${cash(f.estimate)}</small></div>
-    ${part('income','일반 수입',income,'월세 제외')}
-    ${part('expense','생활비 합계',total,`소비 ${cash(sum(expense))}`)}
+  return `<div class="metricpair">${part('rent','월세 입금 완료',sum(f.rent.done),outstanding(f.rent,'받을 돈'))}
+    ${part('loan','대출 출금 완료',sum(f.loan.done),outstanding(f.loan,'나갈 돈'))}</div>
+    <div class="metricpair"><div class="metric net${!f.rent.done.length&&!f.loan.done.length&&(f.rent.open.length||f.loan.open.length)?' pending':''}"><span>월세 − 대출 ${ib('explain','Info','금액 계산 기준','',13)}</span><strong>${cash(f.net)}</strong><small>예상 차액 ${cash(f.estimate)}</small></div>
+    ${part('income','일반 수입',income,'월세 제외')}</div>
+    <div class="metricpair">${part('expense','생활비 합계',total,`소비 ${cash(sum(expense))}`)}
     <button class="metric budget ${budget&&total>budget?'excess':''}" data-act="budget" title="생활비 예산 설정">
       <span>${budget?(total>budget?'예산 초과':'남은 예산'):'생활비 예산'} ${ic('Pencil',12)}</span>
       ${budget?`<strong>${cash(Math.abs(budget-total))}</strong><small>예산 ${cash(budget)}</small>`:`<b>예산 설정</b><small>고정지출 + 소비지출</small>`}
-    </button>`;
+    </button></div>`;
 }
 function quickEntry(){
   const d=draft('quick'),flow=flowCats.includes(d.cat);
   return `<form id="quick" class="quick ${flow?'scheduled':''}" autocomplete="off" data-draft="quick">
-    <b>${ic('Pencil',14)}빠른 입력</b>
+    <div class="quick-part quick-first"><b>${ic('Pencil',14)}빠른 입력</b>
     <label class="choose daypick">${ic('CalendarDays',14)}<select data-field="day" aria-label="빠른 입력 날짜">${dayOptions(selected,d.day)}</select>${ic('ChevronDown',12)}</label>
     <label class="choose catpick"><select data-field="cat" aria-label="빠른 입력 분류">${categoryOptions(d.cat)}</select>${ic('ChevronDown',12)}</label>
-    <input data-field="title" aria-label="빠른 입력 항목" maxlength="180" placeholder="항목 입력" value="${esc(d.title)}">
+    </div><div class="quick-part quick-value"><input data-field="title" aria-label="빠른 입력 항목" maxlength="180" placeholder="항목 입력" value="${esc(d.title)}">
     <label class="qamount"><input data-field="amount" aria-label="빠른 입력 금액" inputmode="numeric" placeholder="금액" value="${mask?'':esc(d.amount)}" ${mask?'disabled':''}><span>원</span></label>
-    <label class="choose statepick" ${flow?'':'hidden'}><select data-field="status" aria-label="빠른 입력 상태">${statusOptions(d.cat,d.status)}</select>${ic('ChevronDown',12)}</label>
+    </div><div class="quick-part quick-last"><label class="choose statepick" ${flow?'':'hidden'}><select data-field="status" aria-label="빠른 입력 상태">${statusOptions(d.cat,d.status)}</select>${ic('ChevronDown',12)}</label>
     <input data-field="note" aria-label="빠른 입력 메모" placeholder="메모" maxlength="600" value="${esc(d.note)}">
-    <button class="btn primary" type="submit">${ic('Plus',15)}추가</button>
+    <button class="btn primary" type="submit">${ic('Plus',15)}추가</button></div>
   </form>`;
 }
 function rowCheck(key,d,adding){
@@ -133,14 +134,14 @@ function dayInput(d,name){
   return `<input data-field="day" aria-label="${esc(name)} 날짜" inputmode="numeric" enterkeyhint="next" maxlength="4" value="${esc(d.day===''?'':dayText(d.day))}" placeholder="일" title="날짜를 모르면 비워 두세요">`;
 }
 function titleInput(d,name,placeholder='항목 추가'){
-  return `<textarea rows="1" data-field="title" aria-label="${esc(name)} 항목" title="${esc(d.title)}" placeholder="${placeholder}" maxlength="180" enterkeyhint="next" autocomplete="off" spellcheck="false">${esc(d.title)}</textarea>`;
+  return `<div class="writing titlecell"><textarea rows="1" data-field="title" aria-label="${esc(name)} 항목" title="${esc(d.title)}" placeholder="${placeholder}" maxlength="180" enterkeyhint="next" autocomplete="off" spellcheck="false">${esc(d.title)}</textarea></div>`;
 }
 function amountInput(d,name){
   const amount=mask?(d.id?'•••••':''):d.id?fmt(d.amount):d.amount;
   return `<input data-field="amount" aria-label="${esc(name)} 금액" inputmode="numeric" enterkeyhint="done" value="${esc(amount)}" placeholder="금액" autocomplete="off" ${mask?'disabled':''}>`;
 }
 function noteInput(d,name){
-  return `<textarea rows="1" data-field="note" aria-label="${esc(name)} 메모" maxlength="600" placeholder="${d.id?'':'메모'}" autocomplete="off" spellcheck="false">${esc(d.note)}</textarea>`;
+  return `<div class="writing memocell"><textarea rows="1" data-field="note" aria-label="${esc(name)} 메모" maxlength="600" placeholder="${d.id?'':'메모'}" autocomplete="off" spellcheck="false">${esc(d.note)}</textarea></div>`;
 }
 function rowAction(e,k){
   return e?ib('detail','Ellipsis',e.title+' 메모 및 관리',`data-id="${e.id}" aria-expanded="${detailDrafts.has(e.id)}"`,15)
@@ -155,8 +156,8 @@ function entryRow(k,e){
   const attr=e?`data-entry="${e.id}"`:`data-draft="${k}"`;
   return `<div class="line ${e?'':'newline'} ${e?.highlight?'marked':''} ${e&&fmt(e.amount).length>9?'wideamount':''}" ${attr}>
     ${rowHandle(e)}
-    ${rowCheck(k,d,!e)}
     ${dayInput(d,name)}
+    ${rowCheck(k,d,!e)}
     ${titleInput(d,name)}
     ${amountInput(d,name)}
     ${noteInput(d,name)}
@@ -187,8 +188,8 @@ function categoryTable(k){
         ${prev.length?`<button class="copyold" data-act="copy" title="지난달 고정지출 불러오기">${ic('Copy',13)}지난달 불러오기</button>`:''}`:''}
       <span class="categoryTotal">${cash(sum(rows))}</span>
     </h2>
-    <div class="line colnames"><span></span>${fixed?'<span>납부</span>':''}<span>날짜</span><span>항목</span><span>금액</span><span>메모</span><span></span></div>
-    <div class="filled">${rows.map(e=>entryRow(k,e)).join('')}</div>
+    <div class="line colnames"><span></span><span>날짜</span>${fixed?'<span>납부</span>':''}<span class="texthead">항목</span><span class="moneyhead">금액</span><span class="texthead">메모</span><span></span></div>
+    ${filledRows(rows,e=>entryRow(k,e))}
     ${entryRow(k)}
   </section>`;
 }
@@ -199,7 +200,7 @@ function board(){
       <span class="guidekeys">${ic('GripVertical',14)} 끌어서 이동 · 눌러서 분류 변경</span>
       <select aria-label="분류로 이동" class="mobilejump"><option value="">분류로 이동</option>${categoryOptions('')}</select>
     </div>
-    <div id="groups">${[0,1,2].map(i=>`<div class="sheetcol">${layout.filter((_,j)=>j%3===i).map(categoryTable).join('')}</div>`).join('')}</div>`;
+    <div id="groups">${layout.map(categoryTable).join('')}</div>`;
 }
 function bucketList(){
   const year=+selected.slice(0,4), goals=book.goals.filter(g=>g.year===year);
@@ -228,6 +229,7 @@ function draw(){
   app.innerHTML=`${header()}<main class="wrap">
     <section id="overview" aria-label="월간 합계">${overview()}</section>
     <div id="budgetedit" hidden></div>
+    ${balanceCurtain()}
     ${quickEntry()}
     <div id="board">${board()}</div>
     <div id="extras">${Object.keys(supplements).map(supplement).join('')}</div>
@@ -243,6 +245,7 @@ function draw(){
     };
   });
   if(opened.has('report'))bindChart();
+  placeTables();
   fitMemos(app);
 }
 function go(m=selected) {
@@ -252,6 +255,7 @@ function go(m=selected) {
 }
 function refreshSums() {
   $('#overview').innerHTML=overview();
+  if($('#comparison'))$('#comparison').innerHTML=comparisonMarkup();
   $('#savestate').innerHTML=startButton();
   $('#undo').disabled=!undoStack.length;
   const {rows,fixed,flows}=summary();
@@ -264,6 +268,7 @@ function refreshSums() {
 function redrawTables(ks=orderKeys){
   if(ks===orderKeys)$('#board').innerHTML=board();
   else for(const k of new Set(ks.map(tableKey)))$(`#cat-${k}`).outerHTML=categoryTable(k);
+  placeTables();
   fitMemos($('#board'));
   refreshSums();
 }
@@ -481,7 +486,7 @@ async function sheetAction(a,v,id){
     case 'undo':
       if(!undoStack.length)break;
       await record(null,true);
-      redrawTables();fillArea('goals');announce('마지막 변경을 취소했어요');break;
+      redrawTables();drawBalances();fillArea('goals');announce('마지막 변경을 취소했어요');break;
     case 'addGoal':await goalAdd(v);break;
     case 'delGoal':
       await record(next=>next.goals=next.goals.filter(g=>g.id!==id));
@@ -512,7 +517,7 @@ function rememberInput(t){
 }
 app.addEventListener('input',e=>{
   const t=e.target;
-  if(t.matches('.line textarea'))fitMemo(t);
+  if(t.matches('.line textarea,textarea[data-piece]'))fitMemo(t);
   const typingDigit=e.inputType==='insertText'&&/^\d$/.test(e.data);
   const validMoney=/^-?(?:\d+|\d{1,3}(?:,\d{3})+)$/.test(t.value);
   if(!e.isComposing&&t.dataset.field==='amount'&&/^-?[\d,]+$/.test(t.value)&&(validMoney||typingDigit||e.inputType?.startsWith('delete'))){
@@ -530,7 +535,7 @@ app.addEventListener('input',e=>{
 app.addEventListener('change',async e=>{
   const t=e.target, row=t.closest('[data-entry]'), goal=t.closest('[data-goal]');
   if(t.matches('.mobilejump')&&t.value){jump(t.value);t.value='';return}
-  if(row&&t.dataset.field)return changeCell(t,row);
+  if(row&&t.dataset.field)return commitOnce(t,()=>changeCell(t,row));
   if(goal){
     const done=t.type==='checkbox', val=done?t.checked:t.value.trim();
     try{
@@ -555,7 +560,11 @@ app.addEventListener('focusin',e=>{
 });
 app.addEventListener('focusout',e=>{
   const t=e.target;
-  if(t.matches('.line textarea'))fitMemo(t);
+  if(t.matches('.line textarea')){
+    fitMemo(t);
+    const row=t.closest('[data-entry]');
+    if(row&&findEntry(row.dataset.entry)?.[t.dataset.field]!==t.value)commitOnce(t,()=>changeCell(t,row));
+  }
   if(t.dataset.field==='day'&&t.closest('.line')){
     try{t.value=dayText(parseDay(t.value))}catch{}
   }
@@ -627,7 +636,7 @@ function fitMemo(t){
   if(t.value)t.style.height=t.scrollHeight+'px';
 }
 function fitMemos(scope){
-  const all=Array.from(scope.querySelectorAll('.line textarea'));
+  const all=Array.from(scope.querySelectorAll('.line textarea,textarea[data-piece]'));
   for(const t of all)t.style.height='auto';
   const sizes=all.map(t=>t.value?t.scrollHeight:0);
   all.forEach((t,i)=>{if(sizes[i])t.style.height=sizes[i]+'px'});
@@ -635,7 +644,38 @@ function fitMemos(scope){
 let resizeMemos;
 window.addEventListener('resize',()=>{
   clearTimeout(resizeMemos);
-  resizeMemos=setTimeout(()=>fitMemos(app),70);
+  resizeMemos=setTimeout(()=>{placeTables();fitMemos(app)},40);
 });
-document.fonts?.ready.then(()=>fitMemos(app));
+document.fonts?.ready.then(()=>{fitMemos(app);placeTables()});
+
+function filledRows(rows,render){
+  return `<div class="filled">${rows.map(e=>`<div class="record">${render(e)}</div>`).join('')}</div>`;
+}
+// Headers, records and the add row share the same grid tracks in each band.
+// Subgrid handles long text without forcing a fixed row height.
+function placeTables(){
+  for(const grid of document.querySelectorAll('.priority,#groups')){
+    const across=Number(getComputedStyle(grid).getPropertyValue('--across'))||1;
+    const tables=[...grid.children];
+    for(let i=0;i<tables.length;i+=across){
+      const band=tables.slice(i,i+across);
+      const sizes=band.map(table=>table.querySelectorAll('.record').length);
+      const max=Math.max(...sizes);
+      band.forEach((table,j)=>{
+        table.style.setProperty('--depth',max+3);
+        const filled=$('.filled',table);
+        const gap=max-sizes[j];
+        const previous=[...filled.querySelectorAll('.blanktrack')];
+        if(previous.length===gap)return;
+        previous.forEach(node=>node.remove());
+        if(gap){
+          const template=$('.colnames',table);
+          const line=`<div class="blanktrack" aria-hidden="true" data-act="jump" data-val="${table.dataset.cat}">${'<span></span>'.repeat(template.childElementCount)}</div>`;
+          filled.insertAdjacentHTML('beforeend',line.repeat(gap));
+        }
+      });
+    }
+  }
+}
+
 readBook();

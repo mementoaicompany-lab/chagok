@@ -227,15 +227,12 @@ header{position:sticky;top:0;z-index:8;background:white;border-color:var(--outli
 .startbtn{color:#02664f;font-weight:650;border-radius:5px;background:#e6f5ef;padding:7px 9px}
 .startbtn:hover{background:#d7f0e8}
 
-#overview{margin-top:14px;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));background:#fff;border:1px solid var(--outline);border-radius:8px;overflow:hidden}
-.metric{padding:11px clamp(12px,1.5vw,25px);display:flex;flex-direction:column;align-items:flex-start;justify-content:flex-start;gap:3px;min-width:0;position:relative;text-align:left}
+.metric{padding:11px clamp(12px,1.5vw,25px);display:flex;flex-direction:column;align-items:flex-start;justify-content:flex-start;gap:3px;min-width:0;position:relative;text-align:start}
 .metric span{font-size:12px;font-weight:570;color:var(--sub);gap:4px}
 .metric strong,.metric b{font-size:clamp(16px,1.36vw,20px);font-weight:715;letter-spacing:-.024em;line-height:1.23;overflow-wrap:anywhere}
 .metric b{font-size:16px;font-weight:610;color:var(--green)}
 .metric small{color:#63737d;font-weight:470;font-size:11.5px;line-height:1.3}
 .metric+.metric::before{content:'';position:absolute;width:1px;background:var(--grid);inset:16% auto 16% 0}
-.metric:nth-child(-n+3){background:#f6fbfa}
-.metric:nth-child(4)::before{inset-block:0}
 .metric.rent strong{color:#007454}
 .metric.loan strong{color:#315b9e}
 .metric.net strong{color:#172e32}
@@ -245,12 +242,10 @@ button.metric:hover{background:#edf6f3}
 .metric:focus-visible{outline-offset:-3px}
 #budgetedit{gap:10px;justify-content:flex-end;font-size:13px;padding-top:9px}
 #budgetedit input{padding:6px 8px;margin:0 5px 0 9px;text-align:right;width:140px}
-.quick{display:grid;grid-template-columns:auto 99px minmax(130px,.95fr) minmax(120px,1.7fr) minmax(110px,.9fr) minmax(120px,2fr) auto;gap:7px;margin:10px 0 12px;background:white;border:1px solid var(--outline);border-radius:7px;padding:9px 12px;font-size:12.5px}
-.quick.scheduled{grid-template-columns:auto 99px minmax(120px,.95fr) minmax(110px,1.7fr) minmax(110px,.9fr) 91px minmax(110px,1.8fr) auto}
 .quick b{gap:6px;color:#344440;margin-right:7px;font-weight:680;white-space:nowrap;font-size:13px}
 .quick b svg,.daypick>svg:first-child{color:var(--green)}
-.quick>input,.choose,.qamount,#budgetedit input,.editline input,.editline select,.editline textarea{background:white;border:1px solid #d7dfe3;border-radius:5px;outline:none;min-width:0}
-.quick>input,.choose,.qamount,.quick .btn{height:31px;min-height:0}
+.quick-part>input,.choose,.qamount,#budgetedit input,.editline input,.editline select,.editline textarea{background:white;border:1px solid #d7dfe3;border-radius:5px;outline:none;min-width:0}
+.quick-part>input,.choose,.qamount,.quick .btn{height:31px;min-height:0}
 .quick input,.quick select{width:100%;padding:0 9px;background:transparent;outline:none}
 .quick input::placeholder,.line input::placeholder,.line textarea::placeholder,.goal input::placeholder{color:#788891;font-weight:440}
 .choose{position:relative;gap:0}
@@ -261,12 +256,8 @@ button.metric:hover{background:#edf6f3}
 .qamount input{text-align:right;padding-right:6px;height:100%}
 .qamount span{padding-right:9px;color:var(--sub)}
 .quick .btn{border-radius:5px;font-size:12.5px;gap:4px;padding:0 17px}
-.quick>input:focus,.choose:focus-within,.qamount:focus-within,#budgetedit input:focus,.editline :is(input,textarea,select):focus{box-shadow:0 0 0 2px #0a9a701a;border-color:#0b9a77}
+.quick-part>input:focus,.choose:focus-within,.qamount:focus-within,#budgetedit input:focus,.editline :is(input,textarea,select):focus{box-shadow:0 0 0 2px #0a9a701a;border-color:#0b9a77}
 .quick option,.line option{font-size:13px}
-.priority,#groups,.sheetcol{display:grid;gap:var(--gutter);min-width:0;align-items:start}
-.priority{grid-template-columns:minmax(0,1.65fr) minmax(0,1fr)}
-#groups{grid-template-columns:repeat(3,minmax(0,1fr))}
-.sheetcol{grid-template-columns:minmax(0,1fr)}
 .boardbar{height:39px;gap:10px}
 .boardbar h2{font-size:14px;letter-spacing:-.02em}
 .guidekeys{margin-left:auto;font-size:11.5px;color:#5e6c75;gap:3px}
@@ -290,18 +281,16 @@ button.metric:hover{background:#edf6f3}
 .sheet h2 button.iconbtn{width:22px;height:24px}
 .sheet h2 .iconbtn:hover{background:#ffffff99}
 .line{
-  display:grid;grid-template-columns:20px 39px minmax(0,1.05fr) minmax(77px,20%) minmax(0,1fr) 23px;
+  display:grid;grid-template-columns:var(--cells);
   align-items:stretch;border-top:1px solid var(--grid);position:relative;font-size:var(--cell);
 }
-.fixed .line{grid-template-columns:20px 28px 39px minmax(0,1fr) minmax(77px,17%) minmax(0,1.23fr) 23px}
-.flow .line{grid-template-columns:20px 46px minmax(78px,11%) minmax(0,1fr) minmax(106px,16%) minmax(88px,12%) minmax(0,1.32fr) 24px}
-.line>input,.line>textarea,.line>span,.paidcell,.pick,.flowmoney{border-radius:0;margin:0;outline:none;min-height:var(--row);border-right:1px solid var(--grid);width:100%;min-width:0}
+.line>input,.writing,.line>span,.paidcell,.pick,.flowmoney{border-radius:0;margin:0;outline:none;min-height:var(--row);border-right:1px solid var(--grid);width:100%;min-width:0}
 .line input,.line textarea,.line select{font-weight:460;letter-spacing:-.01em;padding:0 7px;text-overflow:ellipsis;font-size:inherit;line-height:1.3}
 .line [data-field=day],.paidcell,.colnames span{display:grid;place-items:center;text-align:center;padding:0 1px;color:#53626e;font-size:12px}
-.line textarea{display:block;align-self:center;resize:none;color:#53606d;font-size:12px;padding:5px 7px;line-height:16px;white-space:pre-wrap;overflow:hidden;word-break:normal;overflow-wrap:anywhere}
+.line textarea{display:block;align-self:center;width:100%;min-height:var(--row);border-radius:0;margin:0;resize:none;color:#53606d;font-size:12px;padding:5px 7px;line-height:16px;white-space:pre-wrap;overflow:hidden;word-break:normal;overflow-wrap:anywhere}
 .line textarea[data-field=title]{font-size:var(--cell);color:var(--ink);border-color:var(--grid)}
 .line textarea[data-field=title]::placeholder{white-space:nowrap;font-size:12px}
-.line>textarea[data-field=note],.colnames span:nth-last-child(2),.colnames span:last-child,.line>.emptygrip,.colnames span:first-child{border-right:none}
+.writing.memocell,.colnames span:nth-last-child(2),.colnames span:last-child,.line>.emptygrip,.colnames span:first-child{border-right:none}
 .line [data-field=amount]{font-weight:565;text-align:right;padding:0 7px 0 2px;letter-spacing:0;font-variant-numeric:tabular-nums}
 .colnames{background:#f7f9fa}
 .colnames span{min-height:22px;font-size:11.5px;font-weight:530;color:#596976}
@@ -419,20 +408,16 @@ input,button,textarea,select,.sheet,.supplement{scroll-margin-top:68px;scroll-ma
 @media(max-width:1280px){
   :root{--gutter:10px}
   .wrap{width:calc(100% - 32px)}
-  .priority{grid-template-columns:minmax(0,1.5fr) minmax(0,1fr)}
   .head{gap:14px}
   .sheettools{gap:13px;padding-right:12px}
   .metric{padding-inline:14px}
   .line input,.line textarea{padding-inline:5px}
   .line [data-field=day]{padding-inline:1px}
-  .flow .line{grid-template-columns:20px 40px 77px minmax(0,1fr) 108px 87px minmax(0,1.25fr) 23px}
   .flowstate{padding-inline:6px}
   .flowstate svg{right:10px}
   .sheet h2{gap:5px}
 }
 @media(max-width:1080px){
-  .quick,.quick.scheduled{grid-template-columns:92px 120px minmax(0,1.5fr) minmax(100px,1fr) minmax(0,1.4fr) auto}
-  .quick.scheduled{grid-template-columns:92px 120px minmax(0,1.5fr) minmax(100px,1fr) 84px minmax(0,1.4fr) auto}
   .quick b,.separator{display:none}
   .head{gap:9px}
   .tools,#savestate{gap:3px}
@@ -441,11 +426,6 @@ input,button,textarea,select,.sheet,.supplement{scroll-margin-top:68px;scroll-ma
   .sheettools{gap:10px;padding-right:10px}
   .sheettools button{font-size:11.5px;gap:3px}
   .metric{padding-inline:9px}
-  .priority{grid-template-columns:minmax(0,1.42fr) minmax(0,1fr)}
-  #groups{grid-template-columns:repeat(2,minmax(0,1fr))}
-  .sheetcol:nth-child(3){display:contents}
-  .fixed .line{grid-template-columns:19px 26px 36px minmax(0,1fr) 74px minmax(0,1fr) 22px}
-  .flow .line{grid-template-columns:19px 37px 68px minmax(0,1fr) 97px 78px minmax(0,1.15fr) 22px}
   .flowstate{padding-inline:3px}
   .flowstate svg{right:6px}
   .line [data-field=amount]{padding-inline:1px 5px}
@@ -463,30 +443,17 @@ input,button,textarea,select,.sheet,.supplement{scroll-margin-top:68px;scroll-ma
   .tools{margin-left:auto}
   .sheettools{order:4;flex-basis:100%;justify-content:flex-end;gap:17px;border:none;padding:0}
   .sheettools button{font-size:12px;gap:5px}
-  .priority{grid-template-columns:minmax(0,1fr)}
   .metric small{font-size:11px}
   .metric strong,.metric b{font-size:15px}
   .metric span{font-size:11.5px}
   .quick,.quick.scheduled{padding:8px;gap:5px}
   .quick .btn{padding:0 12px}
-  .flow .line{grid-template-columns:21px 43px 80px minmax(0,1fr) 110px 90px minmax(0,1.24fr) 24px}
   .flowstate{padding-inline:7px}
   .flowstate svg{right:11px}
-  .fixed .line{grid-template-columns:21px 32px 43px minmax(0,1fr) 110px minmax(0,1.25fr) 24px}
   input,button,textarea,select,.sheet,.supplement{scroll-margin-top:91px}
 }
 @media(max-width:765px){
-  #overview{grid-template-columns:repeat(3,minmax(0,1fr));margin-top:9px}
   .metric{gap:2px;padding:8px 10px}
-  .metric:nth-child(n+4){border-top:1px solid var(--grid)}
-  .metric:nth-child(4)::before{display:none}
-  .quick,.quick.scheduled{grid-template-columns:95px 1fr minmax(92px,1fr) 82px;gap:6px}
-  .quick:not(.scheduled) [data-field=title]{grid-column:3/5}
-  .quick.scheduled .statepick{grid-column:3/5;grid-row:1}
-  .quick.scheduled [data-field=title]{grid-column:1/3}
-  .quick.scheduled .qamount{grid-column:3/5}
-  .quick [data-field=note]{grid-column:2/4}
-  .quick.scheduled [data-field=note]{grid-column:1/4}
   .guidekeys{display:none}
   .mobilejump{display:block;margin-left:auto;max-width:120px;border:1px solid var(--outline);border-radius:5px;background:white;font-size:12px;padding:4px}
   .goalgrid{grid-template-columns:minmax(0,1fr)}
@@ -532,22 +499,18 @@ input,button,textarea,select,.sheet,.supplement{scroll-margin-top:68px;scroll-ma
   #budgetedit{flex-wrap:wrap;font-size:12px;gap:6px}
   #budgetedit input{width:110px;margin:0 3px}
   .quick,.quick.scheduled{grid-template-columns:minmax(88px,.8fr) minmax(30px,.48fr) minmax(0,.95fr) 67px;padding:7px;margin:8px 0 9px;gap:5px}
-  .quick>.daypick{grid-column:1}
-  .quick>.catpick{grid-column:2/5}
-  .quick.scheduled>.catpick{grid-column:2/4}
-  .quick.scheduled>.statepick{grid-column:4;grid-row:1}
+  .quick .daypick{grid-column:1}
+  .quick .catpick{grid-column:2/5}
+  .quick.scheduled .catpick{grid-column:2/4}
+  .quick.scheduled .statepick{grid-column:4;grid-row:1}
   .quick .statepick select{padding:0 12px 0 4px;font-size:11.5px}
   .quick .statepick svg{margin-right:2px}
   .quick:not(.scheduled) [data-field=title],.quick.scheduled [data-field=title]{grid-column:1/3}
-  .quick>.qamount{grid-column:3/5}
+  .quick .qamount{grid-column:3/5}
   .quick [data-field=note]{grid-column:1/4}
   .quick .btn{padding-inline:6px}
-  #groups{grid-template-columns:minmax(0,1fr)}
-  .sheetcol{display:contents}
   .sheet h2{min-height:33px}
   .sheet h2,.sheet h2 .categoryTotal{font-size:13px}
-  .sheet .line{grid-template-columns:22px 36px minmax(0,1.08fr) 78px minmax(0,1fr) 24px}
-  .fixed .line{grid-template-columns:21px 26px 34px minmax(0,1.03fr) 72px minmax(0,1fr) 24px}
   .line [data-field=day]{font-size:11.5px}
   .line textarea{padding:6px 5px}
   .flow .line{
@@ -560,8 +523,9 @@ input,button,textarea,select,.sheet,.supplement{scroll-margin-top:68px;scroll-ma
   .flow .flowmoney{grid-area:money;border-right:0}
   .flow .flowstate{grid-area:status;padding:2px 8px 4px 0;min-height:26px}
   .flow .flowstate svg{right:13px}
-  .flow [data-field=title]{grid-area:title}
-  .flow [data-field=note]{grid-area:memo;min-height:26px;padding:4px 5px}
+  .flow .titlecell{grid-area:title}
+  .flow .memocell{grid-area:memo;min-height:26px}
+  .flow [data-field=note]{min-height:26px;padding:4px 5px}
   .flow .line>.iconbtn{grid-area:menu}
   .flow .colnames{grid-template-areas:"move date kind title money menu"}
   .flow .colnames span:nth-child(6),.flow .colnames span:nth-child(7){display:none}
@@ -572,7 +536,7 @@ input,button,textarea,select,.sheet,.supplement{scroll-margin-top:68px;scroll-ma
   .boardbar h2{font-size:13.5px}
   .sheet.fixed h2,.sheet.flow h2{padding-inline:8px}
   .moveoptions button,.step button{min-height:37px}
-  .line>input:focus,.line>textarea:focus,.line>textarea[data-field=title]:focus,.flowmoney input:focus,.quick input:focus,.goal input:focus,.modalbody input:not([type=checkbox]),.modalbody textarea,.modalbody select,.editline :is(input,textarea,select):focus{font-size:16px}
+  .line>input:focus,.line textarea:focus,.line textarea[data-field=title]:focus,.flowmoney input:focus,.quick input:focus,.goal input:focus,.modalbody input:not([type=checkbox]),.modalbody textarea,.modalbody select,.editline :is(input,textarea,select):focus{font-size:16px}
   dialog{padding:21px 17px;border-radius:16px}
   input,button,textarea,select,.sheet,.supplement{scroll-margin-top:123px}
   footer{font-size:11.5px;gap:6px}
@@ -603,4 +567,217 @@ input,button,textarea,select,.sheet,.supplement{scroll-margin-top:68px;scroll-ma
   .sheettools button{font-size:11px}
   .flow h2>svg{display:none}
 }
+/* The same three columns define summary, input, balances and the ledger. */
+:root{
+  --thirds:repeat(3,minmax(0,1fr));--grip:21px;--day:40px;--check:28px;--menu:23px;
+  --money:clamp(80px,20%,112px);--memo:32%;--inset:7px;--rule-strong:#d5dee1;
+}
+html{scroll-padding-block-start:57px}
+#overview,.quick,.priority,#groups,#balanceBody{display:grid;grid-template-columns:var(--thirds);column-gap:var(--gutter);min-width:0}
+#overview{margin-block-start:12px}
+.metricpair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));border:1px solid var(--outline);border-radius:6px;background:white;overflow:hidden}
+.metricpair:first-child{background:#f6fbfa}
+.metric span{line-height:16px}
+.metric strong,.metric b{min-block-size:23px;display:flex;align-items:center}
+.metric+.metric::before{inset-inline-start:0;inset-inline-end:auto}
+.quick{margin-block:9px var(--gutter);font-size:12.5px;padding:0}
+.quick-part{display:grid;align-items:center;min-width:0;gap:6px}
+.quick-first{grid-template-columns:auto 96px minmax(0,1fr)}
+.quick-value{grid-template-columns:minmax(0,1fr) 35%}
+.quick-last{grid-template-columns:minmax(0,1fr) auto}
+.scheduled .quick-last{grid-template-columns:89px minmax(0,1fr) auto}
+.quick .quick-part>input,.quick .choose,.quick .qamount{background:white}
+.quick .btn{padding-inline:18px}
+.priority,#groups{align-items:stretch}
+.priority{--across:2}
+.priority .flow{grid-column:span 2}
+#groups{--across:3}
+#groups .sheet{margin-block-end:var(--gutter)}
+#groups{margin-block-end:calc(-1 * var(--gutter))}
+.sheet{
+  --cells:var(--grip) var(--day) minmax(0,1fr) var(--money) var(--memo) var(--menu);
+  --extra:0px;display:flex;flex-direction:column;min-inline-size:0;
+}
+.sheet.fixed{--cells:var(--grip) var(--day) var(--check) minmax(0,1fr) var(--money) var(--memo) var(--menu)}
+.sheet.flow{--cells:var(--grip) var(--day) clamp(76px,12%,102px) minmax(0,1fr) clamp(112px,16%,144px) clamp(86px,13%,108px) minmax(0,1.15fr) var(--menu)}
+.sheet .record{display:flex;flex-direction:column;min-width:0}
+.record>.line{flex:1}
+.writing{display:flex;align-items:center}
+.line textarea{border:0;outline:none}
+.line textarea[data-field=title]{background:transparent}
+.line :is(textarea,input):focus{background:#fafffd}
+.writing:focus-within{box-shadow:inset 0 0 0 1.6px #00876a;background:#f9fffd;border-color:transparent}
+.line .writing textarea:focus{box-shadow:none;background:transparent}
+.colnames .texthead{justify-items:start;padding-inline-start:var(--inset)}
+.colnames .schedulehead{display:flex;text-align:start}
+.colnames .schedulehead b{font-weight:inherit}
+.colnames .moneyhead{justify-items:end;padding-inline-end:var(--inset)}
+.colnames .texthead,.colnames .moneyhead{font-weight:560}
+.line [data-field=amount]{padding-inline-end:var(--inset)}
+.line .flowmoney{gap:2px}
+.line .flowmoney input{font-variant-numeric:tabular-nums}
+.line .flowstate{align-items:center;justify-content:center}
+.line .flowstate select{max-block-size:21px;min-block-size:20px}
+.sheet .filled{flex:1}
+.blanktrack{display:none}
+@supports(grid-template-rows:subgrid){
+  .sheet{display:grid;grid-row:span var(--depth,3);grid-template-rows:subgrid;grid-template-columns:minmax(0,1fr);row-gap:0;align-self:stretch}
+  .sheet .filled{display:contents}
+  .blanktrack{display:grid;grid-template-columns:var(--cells);border-block-start:1px solid var(--grid);background:#fdfefe;min-height:0;cursor:text}
+  .blanktrack span:not(:first-child,:last-child,:nth-last-child(2)){border-inline-end:1px solid var(--grid)}
+  .blanktrack:hover{background:#f6faf9}
+}
+
+/* Private values are mounted only while this disclosure is open. */
+.balances{margin-block-start:9px;border:1px solid var(--outline);border-radius:6px;background:#fff;overflow:hidden}
+.balance-toggle{display:flex;justify-content:start;inline-size:100%;padding:0 12px;min-block-size:33px;gap:7px;font-size:12.5px;color:#344853}
+.balance-toggle>svg:first-child{color:#3e665d}
+.balance-toggle:hover,.balance-toggle[aria-expanded=true]{background:#f2f7f6}
+.balance-toggle:focus-visible{outline-offset:-3px}
+.balance-toggle[aria-expanded=true]>svg:last-child{transform:rotate(180deg)}
+.balance-action{margin-inline-start:auto;white-space:nowrap;color:#325d53;font-weight:595;font-size:12px}
+.balance-hint{color:#6a7981;font-size:11.5px;margin-inline-start:5px}
+#balanceBody{border-block-start:1px solid var(--outline);column-gap:0;grid-template-columns:calc((100% - var(--gutter) * 2) / 3) minmax(0,1fr)}
+#balanceBody h3{min-height:31px;padding-inline:11px;display:flex;align-items:center;gap:10px;font-size:12.5px;letter-spacing:-.02em;font-weight:655;flex-wrap:wrap}
+#principalTotal{margin-inline-start:auto;font-weight:650;font-size:12.5px;letter-spacing:0}
+.balance-expenses{min-inline-size:0;border-inline-end:1px solid var(--rule-strong)}
+.balance-expenses p{font-size:11.5px;color:var(--sub);padding:10px 11px;line-height:1.55}
+.balance-detail{min-inline-size:0}
+@supports(grid-template-rows:subgrid){
+  @media(min-width:926px){
+    #balanceBody{grid-template-rows:repeat(7,auto)}
+    .balance-expenses,.balance-detail{display:grid;grid-template-rows:subgrid;grid-row:span 7;grid-template-columns:minmax(0,1fr)}
+    #comparison{display:grid;grid-template-rows:subgrid;grid-row:span 6;grid-template-columns:minmax(0,1fr)}
+    .balance-expenses p{grid-row:span 3}
+  }
+}
+.balance-line,.compare-row{display:grid;align-items:stretch;min-block-size:30px;border-block-start:1px solid var(--grid);font-size:12.5px}
+.compare-row{grid-template-columns:minmax(0,.95fr) repeat(2,minmax(0,1fr))}
+.balance-line{grid-template-columns:minmax(80px,15%) minmax(130px,23%) minmax(78px,13%) minmax(0,1fr)}
+.balance-line>*,.compare-row>*{min-width:0;display:flex;align-items:center;padding-inline:11px}
+.balance-line>:not(:last-child),.compare-row>:not(:last-child){border-inline-end:1px solid var(--grid)}
+.balance-line .balance-label,.compare-row>:first-child{font-weight:600}
+.compare-row>:not(:first-child),.balance-line>:is(:nth-child(2),:nth-child(3)){justify-content:end;font-variant-numeric:tabular-nums;letter-spacing:0;text-align:end}
+.compare-row>:last-child{color:#566876}
+.compare-row strong{font-weight:650;color:var(--ink)}
+.balance-cols,.compare-cols{background:#f7f9fa;min-block-size:24px;font-size:11.5px;color:#536372;font-weight:540}
+.balance-line input:not([type=checkbox]),.balance-line textarea{padding:0;outline:none;min-width:0;border:0;width:100%;line-height:16px;font-size:12.5px;font-weight:510}
+.balance-line input:not([type=checkbox]){height:100%;text-align:end;letter-spacing:0;font-variant-numeric:tabular-nums}
+.balance-line .balance-amount,.balance-line .balance-rate{gap:2px;white-space:nowrap}
+.balance-line .balance-amount,.balance-line .balance-amount>input{color:#305b9c;font-weight:670}
+.balance-line:is([data-balance=business],[data-balance=public]) .balance-amount,
+.balance-line:is([data-balance=business],[data-balance=public]) .balance-amount>input{color:#0d7153}
+.balance-line.assets .balance-amount,.balance-line.assets .balance-amount>input{color:#b34032}
+.balance-line .balance-rate.skip{color:#738189}
+.approx{display:flex;gap:4px;align-items:center;cursor:pointer;font-size:11.5px;color:#5b6771;font-weight:540}
+.approx input{margin:0;accent-color:var(--green)}
+.approx:has(:checked){color:inherit;font-weight:650}
+.balance-line .balance-rate{gap:0}
+.balance-amount,.balance-rate:not(.skip){cursor:text}
+.balance-line input:placeholder-shown:not(:focus)+span{display:none}
+@supports(field-sizing:content){
+  .balance-line.assets .balance-amount>input:not(:focus):not(:placeholder-shown){field-sizing:content;width:auto;min-inline-size:1ch}
+}
+.balance-line textarea{display:block;align-self:center;resize:none;overflow:hidden;min-height:29px;padding:6px 11px;color:#4f5d67;word-break:normal;overflow-wrap:anywhere;font-weight:460;font-size:12px;white-space:pre-wrap}
+.balance-line :is(input,textarea)::placeholder{color:#8b979f;font-weight:450}
+.balance-line :is(.balance-amount,.balance-rate):focus-within,.balance-line textarea:focus{background:#f8fffc;box-shadow:inset 0 0 0 1.5px #00876a}
+[data-piece=approx]:focus-visible{outline-offset:1px}
+@media(max-width:1280px){
+  :root{--day:38px;--grip:20px;--check:26px;--menu:22px;--inset:5px;--money:clamp(78px,21%,108px);--memo:31%}
+  .quick-first{grid-template-columns:auto 95px minmax(0,1fr)}
+  .balance-line>*,.compare-row>*{padding-inline:8px}
+  .balance-line textarea{padding-inline:8px}
+}
+@media(max-width:1100px){
+  .sheet h2{gap:4px}
+  .sheet.fixed h2{padding-inline:7px}
+  .fixed .copyold{font-size:11px}
+  .fixed .copyold svg{display:none}
+}
+@media(max-width:1080px){
+  #groups{--across:2;grid-template-columns:repeat(2,minmax(0,1fr))}
+  .priority{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .priority .flow{grid-column:auto}
+  .quick-first{grid-template-columns:95px minmax(0,1fr)}
+  .quick .btn{padding-inline:12px}
+  .sheet.flow{--cells:var(--grip) var(--day) 64px minmax(0,1fr) 90px 70px minmax(0,1.08fr) var(--menu)}
+  .balance-line{grid-template-columns:68px 136px 78px minmax(0,1fr)}
+}
+@media(min-width:926px) and (max-width:1000px),(max-width:350px){
+  .colnames .schedulehead b{display:none}
+}
+@media(max-width:925px){
+  html{scroll-padding-block-start:85px}
+  .priority{--across:1;grid-template-columns:minmax(0,1fr)}
+  .priority .flow{margin-block-end:var(--gutter)}
+  .sheet.flow{--cells:var(--grip) var(--day) 83px minmax(0,1fr) 108px 89px minmax(0,1.1fr) var(--menu)}
+  .quick,.quick.scheduled{padding:0;gap:6px}
+  .quick-first{grid-template-columns:92px minmax(0,1fr)}
+  .quick-value{grid-template-columns:minmax(0,1fr) 100px}
+  .quick-part{gap:5px}
+  .scheduled .quick-last{grid-template-columns:80px minmax(0,1fr) auto}
+  .quick .btn{padding-inline:8px}
+  #balanceBody{grid-template-columns:minmax(0,1fr)}
+  .balance-expenses{border-inline-end:none;border-block-end:1px solid var(--rule-strong)}
+  .balance-expenses p{padding:7px 9px}
+  .balance-expenses br{display:none}
+}
+@media(max-width:765px){
+  #overview{row-gap:0;column-gap:0;border:1px solid var(--outline);overflow:hidden;background:white;border-radius:6px}
+  .metricpair{display:contents}
+  .metric:nth-child(2)::before,.net::before,.expense::before{content:'';position:absolute;inset-block:15%;inset-inline-start:0;width:1px;background:var(--grid)}
+  .metric.income::before{display:none}
+  .metric.income,.metric.expense,.metric.budget{border-block-start:1px solid var(--grid)}
+  .metric.rent,.metric.loan,.metric.net{background:#f6fbfa}
+  .metric strong,.metric b{min-block-size:18px}
+  .quick,.quick.scheduled{grid-template-columns:95px minmax(0,1fr) minmax(110px,1fr) 82px;gap:6px}
+  .quick-part{display:contents}
+  .quick:not(.scheduled) [data-field=title]{grid-column:3/5}
+  .quick.scheduled .statepick{grid-column:3/5;grid-row:1}
+  .quick.scheduled [data-field=title]{grid-column:1/3}
+  .quick.scheduled .qamount{grid-column:3/5}
+  .quick [data-field=note]{grid-column:2/4}
+  .quick.scheduled [data-field=note]{grid-column:1/4}
+}
+@media(max-width:680px){
+  :root{--grip:21px;--day:35px;--menu:23px;--money:clamp(72px,21%,110px);--memo:30%}
+  html{scroll-padding-block-start:110px}
+  #groups{--across:1;grid-template-columns:minmax(0,1fr)}
+  .quick,.quick.scheduled{grid-template-columns:minmax(88px,.8fr) minmax(30px,.48fr) minmax(0,.95fr) 67px;padding:0;gap:5px;margin-block:8px 9px}
+  .quick .catpick{grid-column:2/5}
+  .quick.scheduled .catpick{grid-column:2/4}
+  .quick.scheduled .statepick{grid-column:4;grid-row:1}
+  .quick:not(.scheduled) [data-field=title],.quick.scheduled [data-field=title]{grid-column:1/3}
+  .quick .qamount{grid-column:3/5}
+  .quick [data-field=note]{grid-column:1/4}
+  .flow .writing{border-inline-end:1px solid #7f8c951f}
+  .flow .memocell{border-inline-end:0}
+  .flow .flowstate select{max-block-size:24px}
+  #overview{margin-block-start:8px}
+  #principalTotal{font-size:11.5px}
+  .balances{margin-block-start:7px}
+  .balance-hint{font-size:11px;margin-inline-start:1px}
+  .balance-toggle{padding-inline:9px}
+  .balance-line,.compare-row{font-size:12px}
+  .balance-line{grid-template-columns:64px minmax(0,1fr) 82px}
+  .balance-line textarea{grid-column:1/-1;border-block-start:1px dotted var(--grid);font-size:12px;min-block-size:25px;padding-block:4px}
+  .balance-line>span:last-child,.balance-line>.balance-rate{border-inline-end:0}
+  .balance-line.balance-cols span:last-child{display:none}
+  .balance-line:not(.balance-cols)>:not(textarea){min-block-size:31px}
+  .balance-line .balance-label{padding-inline:7px}
+  .balance-line input:not([type=checkbox]):focus,.balance-line textarea:focus{font-size:16px}
+  .balance-line input:not([type=checkbox]){min-block-size:29px}
+  .compare-row{grid-template-columns:86px repeat(2,minmax(0,1fr))}
+  .compare-row>*{padding-inline:6px}
+  .balance-expenses p{font-size:11px}
+  .balance-expenses br{display:block}
+  .balance-line.balance-cols>span:nth-child(3){border-inline-end:0}
+}
+@media(max-width:365px){
+  :root{--memo:28%;--menu:21px;--check:25px;--grip:19px;--day:32px;--money:72px}
+  .balance-hint{display:none}
+  .balance-line{grid-template-columns:58px minmax(0,1fr) 72px}
+  .compare-row{font-size:11.5px}
+}
+@media print{.balances{display:none!important}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}

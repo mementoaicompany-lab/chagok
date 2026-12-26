@@ -34,7 +34,7 @@ const cats = {
 };
 const spending = Object.keys(cats).filter(k=>!['fixed','income'].includes(k));
 const tile = k => `<span class="tile" style="--c:${cats[k][2]};--bg:${cats[k][3]}">${ic(cats[k][1],19)}</span>`;
-const emptyBook = () => ({version:1,entries:[],budgets:{},goals:[]});
+const emptyBook = () => ({version:1,entries:[],budgets:{},goals:[],balances:{}});
 const within = (n,min,max) => Number.isSafeInteger(n)&&n>=min&&n<=max;
 const validMonth = v => typeof v==='string' && /^(19|20|21)\d\d-(0[1-9]|1[0-2])$/.test(v);
 const safeText = (v,max=180) => typeof v==='string' && v.length<=max;
@@ -44,6 +44,7 @@ function checked(book) {
   const bad = () => {throw Error('차곡 가계부 백업 파일의 형식을 확인해 주세요.')};
   if(!book||book.version!==1||!Array.isArray(book.entries)||!book.budgets||typeof book.budgets!=='object'||Array.isArray(book.budgets)||!Array.isArray(book.goals)) bad();
   const out=emptyBook(), ids=new Set();
+  out.balances=checkBalances(book.balances,bad);
   for(const v of book.entries){
     if(!v) bad();
     const {id,month,day,type,cat,title,amount,note,paid}=v;
@@ -274,6 +275,7 @@ function closeDialog() {
   previewFile=null;
 }
 function modal(title,body,submit,onSubmit,{remove='',narrow=false}={}){
+  foldBalances();
   modalAction=onSubmit;
   dialog.className=narrow?'narrow':'';
   dialog.innerHTML=`<form id="modalform">
@@ -322,13 +324,14 @@ function settings(start=false){
   }
   modal(start?'내 가계부 시작하기':'설정 및 백업',`
     <p class="helper">${demo?'지금 보고 있는 금액은 모두 예시입니다. 내 가계부를 시작하면 예시는 사라집니다.':'이 브라우저에만 저장됩니다. 사이트 데이터를 지우거나 기기를 바꾸기 전에 파일로 백업해 주세요.'}</p>
-    ${demo&&(book.layout||personalDraft().entries.length+personalDraft().goals.length)?rowButton('keep','Check','직접 입력한 기록으로 시작','직접 쓴 거래, 목표와 표 순서만 저장'):''}
+    ${demo&&(book.layout||Object.keys(book.balances).length||personalDraft().entries.length+personalDraft().goals.length)?rowButton('keep','Check','직접 입력한 기록으로 시작','직접 쓴 거래, 자산·대출, 목표와 표 순서를 저장'):''}
     ${demo?rowButton('new','BookOpen','빈 가계부로 시작','오늘부터 직접 기록하기'):''}
     ${rowButton('import','FolderOpen',demo?'기존 가계부 가져오기':'백업 파일 가져오기','차곡 JSON 파일을 선택하거나 화면 위에 끌어 놓으세요')}
-    ${demo?'':rowButton('backup','Download','전체 백업 저장',keyBundle?'잠긴 JSON 파일로 다운로드':'모든 내역과 목표를 JSON 파일로 다운로드')}
+    ${demo?'':rowButton('backup','Download','전체 백업 저장',keyBundle?'잠긴 JSON 파일로 다운로드':'자산·대출을 포함한 모든 기록을 암호화 없이 저장')}
     ${demo?'':rowButton('security','LockKeyhole',keyBundle?'잠금 비밀번호 변경':'비밀번호 설정','가계부를 암호화하고 다시 열 때 잠금')}
     ${keyBundle?rowButton('lock','LockKeyholeOpen','지금 잠그기'):''}
     ${start?'':rowButton('mask',mask?'Eye':'EyeOff',mask?'금액 보기':'화면에서 금액 숨기기','목록과 그래프의 금액을 가립니다.')}
+    <p class="fineprint">자산·대출을 접으면 화면에서 숨겨집니다. 전체 백업에는 포함됩니다. 비밀번호를 설정하면 가계부와 새 백업이 암호화됩니다.</p>
     <p class="fineprint">Google Sheets와 자동으로 동기화되지 않습니다. 차곡은 입력한 내역을 서버로 보내지 않습니다.</p>`);
 }
 function passwordFields(optional=true) {
@@ -368,23 +371,24 @@ function exitPreview(){
 function savePreview(){
   if(!temporary)return;
   if(hasDrafts())throw Error('먼저 작성 중인 행을 추가하거나 수정 중인 내용을 저장해 주세요.');
-  modal('이 브라우저에 저장',`<p class="helper">거래 ${fmt(book.entries.length)}건 · 목표 ${fmt(book.goals.length)}개<br>저장하면 다음부터 이 브라우저에서 바로 열 수 있습니다.</p>${passwordFields()}`,'저장',async f=>{
+  const months=Object.keys(book.balances).length;
+  modal('이 브라우저에 저장',`<p class="helper">거래 ${fmt(book.entries.length)}건 · 목표 ${fmt(book.goals.length)}개${months?` · 자산·대출 ${months}개월`:''}<br>저장하면 다음부터 이 브라우저에서 바로 열 수 있습니다.</p>${passwordFields()}`,'저장',async f=>{
     const key=f.has('secure')?await makeKey(f):null;
     await save(book,{key,personal:true});
     closeDialog();draw();tell('저장했어요. 이제 이 브라우저에서 자동 저장됩니다.');
   });
 }
 function newBook(next=emptyBook(),importedKey=null,notes=[],first=false) {
-
-  const importing=next.entries.length||next.goals.length||Object.keys(next.budgets).length;
-  const months=[...new Set(next.entries.map(e=>e.month))].sort();
+  const statementMonths=Object.keys(next.balances||{});
+  const importing=next.entries.length||next.goals.length||Object.keys(next.budgets).length||statementMonths.length;
+  const months=[...new Set([...next.entries.map(e=>e.month),...statementMonths])].sort();
   const targetMonth=months.includes(current)?current:months.at(-1)||current;
   previewFile=demo&&!first&&importing&&!importedKey&&!hasDrafts()&&!undoStack.length?{data:next,month:targetMonth}:null;
   modal(importing&&!first?'가계부 가져오기':'내 가계부 시작',`
-    ${importing?`<div class="review"><b>거래 ${fmt(next.entries.length)}건 · 목표 ${fmt(next.goals.length)}개</b>${months.length?`<p>${pretty(months[0])} ~ ${pretty(months.at(-1))} 중 ${months.length}개월</p>`:''}
+    ${importing?`<div class="review"><b>거래 ${fmt(next.entries.length)}건 · 목표 ${fmt(next.goals.length)}개${statementMonths.length?` · 자산·대출 ${statementMonths.length}개월`:''}</b>${months.length?`<p>${pretty(months[0])} ~ ${pretty(months.at(-1))} 중 ${months.length}개월</p>`:''}
       ${notes.length?`<details><summary>옮긴 내역과 제외 항목 확인</summary><ul>${notes.map(t=>`<li>${esc(t)}</li>`).join('')}</ul></details>`:''}</div>`:''}
     ${previewFile?rowButton('preview','Eye','저장 전 미리보기','개인용 파일을 이 탭에서만 열기'):''}
-    ${!demo?`<p class="warn">지금 브라우저의 내역과 목표가 모두 교체됩니다. <button class="textbtn" type="button" data-act="backup">기존 기록 백업</button></p>
+    ${!demo?`<p class="warn">이 브라우저의 거래, 목표, 예산, 자산·대출 기록이 모두 교체됩니다. <button class="textbtn" type="button" data-act="backup">기존 기록 백업</button></p>
     <label class="check"><input required type="checkbox">기존 기록을 교체합니다.</label>`:'<p class="helper">예시 내역은 들어가지 않아요. 이 브라우저에만 저장되므로 정기적으로 백업해 주세요.</p>'}
     ${importedKey?'<p>백업 파일의 비밀번호로 잠금이 유지됩니다.</p>':passwordFields()}`,
     importing&&!first?'가져오기':'시작하기',async f=>{
@@ -482,7 +486,9 @@ async function action(a,v,id){
     case 'today':go(current);break;
     case 'prev':case 'next':go(offset(selected,a==='prev'?-1:1));break;
     case 'close':closeDialog();break;
-    case 'mask':mask=!mask;closeDialog();draw();break;
+    case 'mask':foldBalances();mask=!mask;closeDialog();draw();break;
+    case 'balances':toggleBalances();break;
+    case 'copyBalances':await copyBalances();break;
     case 'filter':filter=v;showCount=60;refreshList();break;
     case 'clearfilter':resetFilter();refreshList();break;
     case 'more':showCount+=60;$('#results').innerHTML=results();break;
@@ -513,8 +519,8 @@ async function action(a,v,id){
     case 'retry':location.reload();break;
     case 'export':exportScope=v||'month';modal('내보내기',`
       ${rowButton('csv','FileSpreadsheet','거래 내역 CSV',`${exportScope==='year'?selected.slice(0,4)+'년':exportScope==='list'?'현재 조회 범위':pretty(selected)} · 암호화 없이 저장`)}
-      ${rowButton('backup','FileJson','전체 백업 JSON',`모든 내역과 목표 · ${keyBundle?'비밀번호로 잠김':'암호화 없이 저장'}`)}
-      <p class="fineprint">${demo?'예시 데이터만 저장합니다.':'파일을 다른 사람과 공유하지 않도록 주의하세요.'}</p>`);break;
+      ${rowButton('backup','FileJson','전체 백업 JSON',`자산·대출, 거래와 목표 · ${keyBundle?'비밀번호로 잠김':'암호화 없이 저장'}`)}
+      <p class="fineprint">${demo?'직접 입력한 내용도 예시 내역과 함께 저장됩니다.':'파일을 다른 사람과 공유하지 않도록 주의하세요.'}</p>`);break;
     case 'csv':csv();break;
     default:await sheetAction(a,v,id);break;
     case 'backup':download(demo||temporary?JSON.stringify(book):raw,`차곡-${demo?'예시-':''}백업-${current}-${pad(today.getDate())}.json`,'application/json');break;
