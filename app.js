@@ -82,7 +82,8 @@ function checked(book) {
   }
   return out;
 }
-let book, raw=null, keyBundle=null, demo=true, mask=false, selected=current;
+let book, raw=null, keyBundle=null, demo=true, temporary=false, mask=false, selected=current;
+let previewFile=null;
 let filter='all', query='', allMonths=false, showCount=60, calendarYear;
 let toastTimer, modalAction, busy=false;
 const lockBus=typeof BroadcastChannel==='function'?new BroadcastChannel('chagok.lock.v1'):null;
@@ -97,7 +98,7 @@ function refreshDate(){
   if(book&&!dialog.open)draw();
 }
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)refreshDate()});
-window.addEventListener('pageshow',e=>{if(e.persisted&&keyBundle)location.reload()});
+window.addEventListener('pageshow',e=>{if(e.persisted&&(keyBundle||temporary))location.reload()});
 function tell(message) {
   clearTimeout(toastTimer);
   const el=$('#toast');
@@ -108,6 +109,7 @@ function tell(message) {
 function readBook() {
   try {
     raw=localStorage.getItem(storeKey);
+    temporary=false;
     demo=raw===null;
     const value=demo?demoBook(today):JSON.parse(raw);
     if (value.locked===true) return lockScreen();
@@ -117,7 +119,7 @@ function readBook() {
     app.innerHTML=`<main class="lock">${brand()}<h1>가계부를 열 수 없습니다</h1><p>브라우저의 사이트 데이터 저장 권한과 백업 파일을 확인해 주세요. 기존 저장 내용은 변경하지 않았어요.</p><button class="btn" data-act="retry">다시 열기</button>${raw?'<button data-act="backup" class="btn">원본 저장</button>':''}</main>`;
   }
 }
-async function save(next, {key=keyBundle, personal=!demo}={}) {
+async function save(next, {key=keyBundle, personal=!demo&&!temporary}={}) {
   const verified=checked(next);
   if(personal){
     const value=JSON.stringify(key?await Vault.seal(verified,key):verified);
@@ -126,6 +128,7 @@ async function save(next, {key=keyBundle, personal=!demo}={}) {
     raw=value;
     keyBundle=key;
     demo=false;
+    temporary=false;
   }
   book=verified;
 }
@@ -133,7 +136,7 @@ async function change(fn,message) {
   await record(fn);
   closeDialog();
   redrawTables();
-  if(message) tell(demo?`${message} · 예시 모드`:message);
+  if(message)announce(message);
 }
 const rowsIn = (m=selected) => book.entries.filter(e=>e.month===m);
 function summary(m=selected) {
@@ -268,6 +271,7 @@ function closeDialog() {
   dialog.innerHTML='';
   modalAction=null;
   replaceImported=null;
+  previewFile=null;
 }
 function modal(title,body,submit,onSubmit,{remove='',narrow=false}={}){
   modalAction=onSubmit;
@@ -309,6 +313,13 @@ function copyFixed(){
 
 
 function settings(start=false){
+  if(temporary){
+    return modal('개인용 파일 미리보기',`
+      <p class="helper">파일을 이 탭에서만 열었습니다. 새로고침하거나 탭을 닫으면 수정 내용이 사라집니다. 원본 파일은 바뀌지 않습니다.</p>
+      ${rowButton('savePreview','Check','이 브라우저에 저장','저장 후에는 변경 사항을 자동으로 저장합니다.')}
+      ${rowButton('backup','Download','현재 내용 백업','모든 기록을 암호화하지 않은 JSON으로 저장')}
+      ${rowButton('exitPreview','X','미리보기 닫기','예시 가계부로 돌아가기')}`);
+  }
   modal(start?'내 가계부 시작하기':'설정 및 백업',`
     <p class="helper">${demo?'지금 보고 있는 금액은 모두 예시입니다. 내 가계부를 시작하면 예시는 사라집니다.':'이 브라우저에만 저장됩니다. 사이트 데이터를 지우거나 기기를 바꾸기 전에 파일로 백업해 주세요.'}</p>
     ${demo&&(book.layout||personalDraft().entries.length+personalDraft().goals.length)?rowButton('keep','Check','직접 입력한 기록으로 시작','직접 쓴 거래, 목표와 표 순서만 저장'):''}
@@ -333,12 +344,46 @@ async function makeKey(f) {
   if((f.get('password')||'').trim().length<8)throw Error('비밀번호는 8자 이상 입력해 주세요.');
   return Vault.create(f.get('password'));
 }
+function openPreview(){
+  if(!demo||!previewFile||undoStack.length||hasDrafts())return;
+  const {data,month}=previewFile;
+  clearSession();
+  book=data;demo=false;temporary=true;mask=false;
+  go(month);
+}
+function exitPreview(){
+  if(!temporary)return;
+  const leave=()=>{
+    clearSession();
+    closeDialog();
+    mask=false;
+    selected=current;
+    resetFilter();
+    readBook();
+  };
+  if(undoStack.length||hasDrafts()){
+    modal('미리보기를 닫을까요?',`<p>이 탭에서 바꾼 내용이 사라집니다. 원본 파일은 그대로 유지됩니다.</p>${rowButton('savePreview','Check','변경 내용 저장하기')}`,'저장하지 않고 닫기',leave);
+  }else leave();
+}
+function savePreview(){
+  if(!temporary)return;
+  if(hasDrafts())throw Error('먼저 작성 중인 행을 추가하거나 수정 중인 내용을 저장해 주세요.');
+  modal('이 브라우저에 저장',`<p class="helper">거래 ${fmt(book.entries.length)}건 · 목표 ${fmt(book.goals.length)}개<br>저장하면 다음부터 이 브라우저에서 바로 열 수 있습니다.</p>${passwordFields()}`,'저장',async f=>{
+    const key=f.has('secure')?await makeKey(f):null;
+    await save(book,{key,personal:true});
+    closeDialog();draw();tell('저장했어요. 이제 이 브라우저에서 자동 저장됩니다.');
+  });
+}
 function newBook(next=emptyBook(),importedKey=null,notes=[],first=false) {
+
   const importing=next.entries.length||next.goals.length||Object.keys(next.budgets).length;
   const months=[...new Set(next.entries.map(e=>e.month))].sort();
+  const targetMonth=months.includes(current)?current:months.at(-1)||current;
+  previewFile=demo&&!first&&importing&&!importedKey&&!hasDrafts()&&!undoStack.length?{data:next,month:targetMonth}:null;
   modal(importing&&!first?'가계부 가져오기':'내 가계부 시작',`
     ${importing?`<div class="review"><b>거래 ${fmt(next.entries.length)}건 · 목표 ${fmt(next.goals.length)}개</b>${months.length?`<p>${pretty(months[0])} ~ ${pretty(months.at(-1))} 중 ${months.length}개월</p>`:''}
       ${notes.length?`<details><summary>옮긴 내역과 제외 항목 확인</summary><ul>${notes.map(t=>`<li>${esc(t)}</li>`).join('')}</ul></details>`:''}</div>`:''}
+    ${previewFile?rowButton('preview','Eye','저장 전 미리보기','개인용 파일을 이 탭에서만 열기'):''}
     ${!demo?`<p class="warn">지금 브라우저의 내역과 목표가 모두 교체됩니다. <button class="textbtn" type="button" data-act="backup">기존 기록 백업</button></p>
     <label class="check"><input required type="checkbox">기존 기록을 교체합니다.</label>`:'<p class="helper">예시 내역은 들어가지 않아요. 이 브라우저에만 저장되므로 정기적으로 백업해 주세요.</p>'}
     ${importedKey?'<p>백업 파일의 비밀번호로 잠금이 유지됩니다.</p>':passwordFields()}`,
@@ -348,7 +393,7 @@ function newBook(next=emptyBook(),importedKey=null,notes=[],first=false) {
       mask=false;
       resetFilter();
       clearSession();
-      go(months.includes(current)?current:months.at(-1)||current);
+      go(targetMonth);
       tell(importing&&!first?'가계부를 가져왔어요':'내 가계부를 시작했어요');
     });
 }
@@ -454,6 +499,9 @@ async function action(a,v,id){
     }
     case 'settings':settings();break;
     case 'start':settings(true);break;
+    case 'preview':openPreview();break;
+    case 'savePreview':savePreview();break;
+    case 'exitPreview':exitPreview();break;
     case 'new':newBook({...emptyBook(),layout:book.layout});break;
     case 'import':$('#file').click();break;
     case 'security':modal('잠금 비밀번호 설정',passwordFields(false),'저장',async f=>{
@@ -469,7 +517,7 @@ async function action(a,v,id){
       <p class="fineprint">${demo?'예시 데이터만 저장합니다.':'파일을 다른 사람과 공유하지 않도록 주의하세요.'}</p>`);break;
     case 'csv':csv();break;
     default:await sheetAction(a,v,id);break;
-    case 'backup':download(demo?JSON.stringify(book):raw,`차곡-${demo?'예시-':''}백업-${current}-${pad(today.getDate())}.json`,'application/json');break;
+    case 'backup':download(demo||temporary?JSON.stringify(book):raw,`차곡-${demo?'예시-':''}백업-${current}-${pad(today.getDate())}.json`,'application/json');break;
   }
 }
 function reportError(err){
@@ -519,6 +567,6 @@ document.addEventListener('input',e=>{
 dialog.addEventListener('cancel',e=>{e.preventDefault();if(!busy)closeDialog()});
 window.addEventListener('storage',e=>{
   if(e.key!==storeKey&&e.key!==null)return;
-  if(hasDrafts())return tell('다른 탭에서 가계부가 변경됐습니다. 작성 중인 내용을 복사하고 새로고침해 주세요.');
+  if(hasDrafts()||((demo||temporary)&&undoStack.length))return tell('다른 탭에서 가계부가 변경됐습니다. 작성 중인 내용을 복사하고 새로고침해 주세요.');
   location.reload();
 });

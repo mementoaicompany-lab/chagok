@@ -34,7 +34,7 @@ function clearSession(){
   toast.classList.remove('show');toast.textContent='';
 }
 window.addEventListener('beforeunload',e=>{
-  if(hasDrafts()||(demo&&book&&undoStack.length)){e.preventDefault();e.returnValue=''}
+  if(hasDrafts()||((demo||temporary)&&book&&undoStack.length)){e.preventDefault();e.returnValue=''}
 });
 function record(fn,undo=false) {
   outstanding++;
@@ -63,6 +63,8 @@ function categoryOptions(cat) {
     <optgroup label="소비지출">${spending.map(k=>`<option value="${k}" ${k===cat?'selected':''}>${labels(k)}</option>`).join('')}</optgroup>`;
 }
 function startButton(){
+  if(temporary)return `<button data-act="settings" class="example" title="새로고침하면 수정 내용이 사라집니다"><i></i>미리보기</button>
+    <button data-act="savePreview" class="startbtn">이 브라우저에 저장</button>`;
   if(!demo)return `<span class="saved">${ic('CheckCheck',16)}자동 저장</span>`;
   const ready=personalDraft();
   const hasNew=ready.layout||ready.entries.length+ready.goals.length+Object.keys(ready.budgets).length;
@@ -229,7 +231,7 @@ function draw(){
     ${quickEntry()}
     <div id="board">${board()}</div>
     <div id="extras">${Object.keys(supplements).map(supplement).join('')}</div>
-    <footer>${demo?'예시에서 바꾼 내용은 새로고침하면 사라져요.':'이 브라우저에만 '+(keyBundle?'암호화해 ':'')+'저장됩니다.'}<button class="textbtn" data-act="${demo?'start':'settings'}">${demo?'내 가계부 시작':'설정 및 백업'}</button><button class="textbtn" data-act="top">맨 위로 ${ic('ChevronUp',14)}</button></footer>
+    <footer>${temporary?'미리보기 중입니다. 수정한 내용은 저장하기 전까지 이 탭에서만 유지됩니다.':demo?'예시에서 바꾼 내용은 새로고침하면 사라져요.':'이 브라우저에만 '+(keyBundle?'암호화해 ':'')+'저장됩니다.'}<button class="textbtn" data-act="${demo?'start':'settings'}">${demo?'내 가계부 시작':'설정 및 백업'}</button><button class="textbtn" data-act="top">맨 위로 ${ic('ChevronUp',14)}</button></footer>
     </main>`;
   document.title=`${pretty(selected)} 가계부 · 차곡`;
   document.querySelectorAll('.supplement').forEach(zone=>{
@@ -315,7 +317,7 @@ function readEntry(parent){
     paid:type!=='fixed'||!!cell(parent,'paid')?.checked},cell(parent,'status')?.value);
 }
 function announce(message){
-  tell(demo?`${message} · 예시 모드`:`${message}`);
+  tell(temporary?`${message} · 미리보기 중` : demo?`${message} · 예시 모드`:message);
 }
 async function insert(parent){
   if(parent.dataset.saving)return;
