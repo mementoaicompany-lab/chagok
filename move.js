@@ -6,10 +6,11 @@ function orderedRows(key,source=book){
   return source.entries.filter(e=>e.month===selected&&tableKey(e.cat)===key)
     .sort((a,b)=>(canSettle(a)?Number(a.paid)-Number(b.paid):0)||
       (a.rank??Infinity)-(b.rank??Infinity)||
-      (key==='flow'?a.day-b.day:(a.day||32)-(b.day||32)));
+      (key==='subscription'?(a.endDate||'9999').localeCompare(b.endDate||'9999'):
+        key==='flow'?a.day-b.day:(a.day||32)-(b.day||32)));
 }
 function orderButton(key,rows){
-  return rows.some(e=>e.rank!==undefined)?ib('dateOrder','ArrowDownWideNarrow','날짜순으로 정렬',`data-val="${key}"`,14):'';
+  return rows.some(e=>e.rank!==undefined)?ib('dateOrder','ArrowDownWideNarrow',key==='subscription'?'종료일순으로 정렬':'날짜순으로 정렬',`data-val="${key}"`,14):'';
 }
 function rowHandle(e){
   if(!e)return '<span class="emptygrip"></span>';
@@ -139,7 +140,7 @@ async function moveAction(a,v,id){
   }
   if(a==='dateOrder'){
     await record(next=>{for(const e of orderedRows(v,next))delete e.rank});
-    redrawTables([v]);announce('날짜순으로 정렬했어요');
+    redrawTables([v]);announce(v==='subscription'?'종료일순으로 정렬했어요':'날짜순으로 정렬했어요');
   }
 }
 

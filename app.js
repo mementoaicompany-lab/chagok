@@ -65,6 +65,10 @@ function checked(book) {
       if(!flowCats.includes(cat)||!flowStates.includes(v.status)||(amount!==null&&amount<=0)||paid!==(v.status==='done'))bad();
       item.status=v.status;
     }
+    if(cat==='subscription'||v.endDate!==undefined){
+      if(v.endDate!==undefined&&v.endDate!==null&&typeof v.endDate!=='string')bad();
+      try{item.endDate=parseEndDate(v.endDate)}catch{bad()}
+    }
     if(v.highlight===true)item.highlight=true;
     if(v.rank!==undefined){
       if(!within(v.rank,0,1000000))bad();
@@ -247,7 +251,10 @@ function listPage() {
     <div id="results">${results()}</div>
   </section>`;
 }
-const dayName = e=>e.day?`${+e.month.slice(5)}월 ${e.day}일`:`${+e.month.slice(5)}월 미정`;
+function dayName(e){
+  if(e.cat==='subscription')return e.endDate?`${e.endDate.replaceAll('-','.')} 종료`:'종료일 미정';
+  return e.day?`${+e.month.slice(5)}월 ${e.day}일`:`${+e.month.slice(5)}월 미정`;
+}
 function filtered() {
   return (allMonths?[...book.entries]:rowsIn()).reverse()
     .filter(e=>(filter==='all'||e.type===filter||e.cat===filter)&&
@@ -261,7 +268,7 @@ function results(){
   const flows=flowSummary(rows);
   return `<div class="resultinfo"><span>총 ${fmt(rows.length)}건</span><span>일반 수입 <b>${cash(income)}</b></span><span>생활비 <b>${cash(spent)}</b></span>${flows.rows.length?`<span>월세 − 대출 (완료) <b>${cash(flows.net)}</b></span>`:''}</div>
   ${rows.slice(0,showCount).map(e=>`<button class="tx ${canSettle(e)&&e.paid?'settled-tx':''}" data-act="edit" data-id="${e.id}">
-    <span class="txdate">${allMonths?e.month.slice(0,4)+'년 ':''}${dayName(e)}</span>
+    <span class="txdate">${allMonths&&e.cat!=='subscription'?e.month.slice(0,4)+'년 ':''}${dayName(e)}</span>
     <span class="catname">${tile(e.cat)}${cats[e.cat][0]}</span>
     <span class="txname">${esc(e.title)}${e.note?`<small>${esc(e.note)}</small>`:''}</span>
     <span class="txamount ${e.type==='income'||isInflow(e.cat)?'green':''}">${!mask&&signedValue(e)>0&&(e.type==='income'||e.type==='flow')?'+':''}${cash(signedValue(e))}${e.type==='fixed'?`<small>${e.paid?'납부 완료':'납부 미확인'}</small>`:e.type==='flow'?`<small>${stateLabel(e)}</small>`:''}</span>
@@ -488,8 +495,8 @@ function csv(){
   const year=exportScope==='year';
   const rows=exportScope==='list'?filtered():year?book.entries.filter(e=>e.month.startsWith(selected.slice(0,4))):rowsIn();
   if(!rows.length)throw Error('내보낼 내역이 없습니다.');
-  const lines=[['월','일','구분','분류','항목','금액(원)','상태','메모'],...rows.map(e=>[
-    e.month,e.day||'미정',{expense:'소비지출',fixed:'고정지출',income:'일반 수입',flow:'입출금 일정'}[e.type],cats[e.cat][0],e.title,signedValue(e)??'미정',e.type==='flow'?stateLabel(e):e.type==='fixed'?(e.paid?'납부 완료':'납부 미확인'):'',e.note])];
+  const lines=[['월','일','구분','분류','항목','금액(원)','상태','메모','종료일'],...rows.map(e=>[
+    e.month,e.day||'미정',{expense:'소비지출',fixed:'고정지출',income:'일반 수입',flow:'입출금 일정'}[e.type],cats[e.cat][0],e.title,signedValue(e)??'미정',e.type==='flow'?stateLabel(e):e.type==='fixed'?(e.paid?'납부 완료':'납부 미확인'):'',e.note,e.cat==='subscription'?(e.endDate??'미정'):''])];
   const cell=v=>typeof v==='number'?String(v):`"${String(v).replace(/^[\s]*[=+\-@\t\r]/,s=>"'"+s).replace(/"/g,'""')}"`;
   const suffix=exportScope==='list'&&allMonths?'전체':year?selected.slice(0,4):selected;
   download('\uFEFF'+lines.map(r=>r.map(cell).join(',')).join('\r\n'),`차곡-${suffix}${demo?'-예시':''}.csv`,'text/csv;charset=utf-8');

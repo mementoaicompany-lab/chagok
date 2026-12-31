@@ -601,6 +601,28 @@ html{scroll-padding-block-start:57px}
   --extra:0px;display:flex;flex-direction:column;min-inline-size:0;
 }
 .sheet.fixed{--cells:var(--grip) var(--day) var(--check) minmax(0,1fr) var(--money) var(--memo) var(--menu)}
+.sheet[data-cat=subscription]{
+  --cells:var(--grip) 102px var(--check) minmax(0,1fr) var(--money) 23% var(--menu)
+}
+.enddate-cell{position:relative;display:flex;align-items:center;min-width:0}
+.line .enddate-cell{border-inline-end:1px solid var(--grid)}
+.line .enddate-cell input,.quick .enddate-cell input{
+  box-sizing:border-box;width:100%;height:100%;min-width:0;
+  padding-inline:4px;font-size:11.5px;letter-spacing:0;font-variant-numeric:tabular-nums
+}
+.enddate-cell input:not(:focus){color:transparent}
+.enddate-cell input::-webkit-calendar-picker-indicator{cursor:pointer;margin:0;padding:0;inline-size:12px}
+.enddate-preview{
+  position:absolute;inset-inline:3px 17px;text-align:center;white-space:nowrap;
+  overflow:hidden;text-overflow:ellipsis;pointer-events:none;color:#3d4b58;font-size:11.5px;font-variant-numeric:tabular-nums
+}
+.enddate-cell:focus-within .enddate-preview{visibility:hidden}
+.priority .line[data-entry] .enddate-preview{font-weight:700;color:#15191d}
+@media(max-width:480px){
+  .sheet[data-cat=subscription]{--cells:var(--grip) 92px 22px minmax(0,1fr) 66px 15% var(--menu)}
+  .line .enddate-cell input{font-size:11px}
+}
+
 .sheet.flow{
   --cells:var(--grip) 34px clamp(60px,14%,78px) minmax(0,1.6fr) clamp(94px,21%,124px) 70px minmax(0,1fr) var(--menu)
 }

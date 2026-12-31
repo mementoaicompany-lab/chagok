@@ -17,9 +17,23 @@ function parseEntryAmount(text){
   return value === '' || value === '미정' ? null : parseWon(value);
 }
 
+function parseEndDate(raw){
+  const value=String(raw??'').trim();
+  if(!value||value==='미정')return null;
+  const parts=/^(\d{4}|\d{2})[.\/-](\d{1,2})[.\/-](\d{1,2})\.?$/.exec(value);
+  if(parts){
+    const year=parts[1].length===2?'20'+parts[1]:parts[1];
+    const month=Number(parts[2]),day=Number(parts[3]);
+    if(/^(19|20|21)\d\d$/.test(year)&&month>=1&&month<=12&&day>=1&&day<=new Date(Number(year),month,0).getDate()){
+      return `${year}-${String(month).padStart(2,'0')}-${String(day).padStart(2,'0')}`;
+    }
+  }
+  throw Error('종료일은 2028-09-24처럼 연·월·일을 적어 주세요.');
+}
+
 // Parse the entire clipboard before the caller saves anything. Google Sheets
 // quotes cells containing tabs/newlines and doubles literal quotation marks.
-function parseLedgerPaste(raw, month, defaultDay = 0) {
+function parseLedgerPaste(raw, month, defaultDay = 0, subscription = false) {
   if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) throw Error('먼저 입력할 월을 선택해 주세요.');
   const last = new Date(+month.slice(0, 4), +month.slice(5), 0).getDate();
   function dayOf(value) {
@@ -35,6 +49,7 @@ function parseLedgerPaste(raw, month, defaultDay = 0) {
 
   function label(value) {
     const s = value.replace(/\s+/g, '').replace(/\(원\)$/, '');
+    if (subscription&&s==='종료일') return 'endDate';
     if (/^(날짜|일|일자|납부일|거래일|사용일)$/.test(s)) return 'day';
     if (/^(금액|지출금액|수입금액|지출액|결제금액|가격)$/.test(s)) return 'amount';
     if (/^(항목|항목명|내역|지출내역|거래내역|내용|품목|사용처|상호명)$/.test(s)) return 'title';
@@ -44,7 +59,7 @@ function parseLedgerPaste(raw, month, defaultDay = 0) {
   let header = lines[0]?.cells.map(label) ?? [];
   if (header.includes('amount') && header.includes('title')) {
     if (header.includes('') || new Set(header).size !== header.length) {
-      throw Error('열 이름은 날짜, 항목, 금액, 메모를 한 번씩만 사용해 주세요.');
+      throw Error('날짜나 종료일, 항목, 금액, 메모 열 이름을 한 번씩만 사용해 주세요.');
     }
     lines.shift();
   } else header = null;
@@ -62,7 +77,8 @@ function parseLedgerPaste(raw, month, defaultDay = 0) {
           throw Error('첫 행의 열 이름과 같은 순서로 칸을 맞춰 주세요.');
         }
       } else {
-        fields = cells.length === 2 ? [] : ['day'];
+        const dayOnly=/^\d{1,2}\s*일?$/.test(cells[0]);
+        fields = cells.length === 2 ? [] : [subscription&&!dayOnly?'endDate':'day'];
         const a = cells[fields.length], b = cells[fields.length + 1];
         const first = amountCell(a), second = amountCell(b);
         if (first && second) throw Error('항목과 금액이 모두 숫자입니다. 열 이름을 포함해서 복사해 주세요.');
@@ -75,7 +91,9 @@ function parseLedgerPaste(raw, month, defaultDay = 0) {
       if (!title || title.length > 180) throw Error('항목은 1자 이상 180자 이하로 입력해 주세요.');
       if (note.length > 600) throw Error('메모는 600자까지 입력할 수 있어요.');
       const day = fields.includes('day') ? dayOf(field('day')) : Number(defaultDay) === 0 ? 0 : dayOf(String(defaultDay));
-      return {day, title, amount:parseEntryAmount(field('amount')), note};
+      const row={day,title,amount:parseEntryAmount(field('amount')),note};
+      if(subscription)row.endDate=parseEndDate(field('endDate'));
+      return row;
     } catch (e) {
       throw Error(start + '행에서 확인해 주세요. ' + e.message);
     }

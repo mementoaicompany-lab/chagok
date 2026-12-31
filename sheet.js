@@ -11,11 +11,11 @@ const defaultDay=()=>selected===current?today.getDate():1;
 const draftKey=k=>`${selected}/${k}`;
 function draft(k){
   const key=draftKey(k);
-  if(!drafts.has(key))drafts.set(key,{day:defaultDay(),title:'',amount:'',note:'',paid:false,status:'planned',cat:k==='quick'?quickCat:k==='flow'?'rent':k});
+  if(!drafts.has(key))drafts.set(key,{day:defaultDay(),endDate:null,title:'',amount:'',note:'',paid:false,status:'planned',cat:k==='quick'?quickCat:k==='flow'?'rent':k});
   return drafts.get(key);
 }
 function hasDrafts(){
-  return outstanding>0||detailDrafts.size>0||[...drafts.values()].some(d=>d.title||d.amount||d.note);
+  return outstanding>0||detailDrafts.size>0||[...drafts.values()].some(d=>d.title||d.amount||d.note||d.endDate);
 }
 function personalDraft(){
   const next=emptyBook();
@@ -112,10 +112,11 @@ function overview(){
     </button></div>`;
 }
 function quickEntry(){
-  const d=draft('quick'),flow=flowCats.includes(d.cat);
+  const d=draft('quick'),flow=flowCats.includes(d.cat),subscription=d.cat==='subscription';
   return `<form id="quick" class="quick ${flow?'scheduled':''} ${isInflow(d.cat)?'inflow':''}" autocomplete="off" data-draft="quick">
     <div class="quick-part quick-first"><b>${ic('Pencil',14)}빠른 입력</b>
-    <label class="choose daypick">${ic('CalendarDays',14)}<select data-field="day" aria-label="빠른 입력 날짜">${dayOptions(selected,d.day)}</select>${ic('ChevronDown',12)}</label>
+    <label class="choose daypick" ${subscription?'hidden':''}>${ic('CalendarDays',14)}<select data-field="day" aria-label="빠른 입력 날짜">${dayOptions(selected,d.day)}</select>${ic('ChevronDown',12)}</label>
+    ${endDateInput(d,'빠른 입력',true,!subscription)}
     <label class="choose catpick"><select data-field="cat" aria-label="빠른 입력 분류">${categoryOptions(d.cat)}</select>${ic('ChevronDown',12)}</label>
     </div><div class="quick-part quick-value"><input data-field="title" aria-label="빠른 입력 항목" maxlength="180" placeholder="항목 입력" value="${esc(d.title)}">
     <label class="qamount"><input data-field="amount" aria-label="빠른 입력 금액" inputmode="numeric" placeholder="금액" title="비워 두거나 미정을 입력할 수 있어요" value="${mask?'':esc(d.amount)}" ${mask?'disabled':''}><span>원</span></label>
@@ -126,13 +127,29 @@ function quickEntry(){
 }
 function rowCheck(key,d,adding){
   if(!fixedCats.includes(key))return '';
-  return `<label class="paidcell"><input type="checkbox" data-field="paid" aria-label="${adding?'새 고정지출':esc(d.title)} 납부" ${d.paid?'checked':''}><i>${ic('Check',13)}</i></label>`;
+  return `<label class="paidcell"><input type="checkbox" data-field="paid" aria-label="${adding?'새 '+labels(key):esc(d.title)} 납부" ${d.paid?'checked':''}><i>${ic('Check',13)}</i></label>`;
 }
 function dayText(day){
   return day?String(day).replace(/일$/,'')+'일':'미정';
 }
 function dayInput(d,name){
   return `<input data-field="day" aria-label="${esc(name)} 날짜" inputmode="numeric" enterkeyhint="next" maxlength="4" value="${esc(d.day===''?'':dayText(d.day))}" placeholder="미정" aria-haspopup="dialog" aria-expanded="false" title="날짜 또는 미정 선택 · 직접 입력 가능">`;
+}
+const endDateText=date=>date?date.replaceAll('-','.'): '미정';
+function endDateInput(entry,name,quick=false,hide=false){
+  return `<label class="enddate-cell ${quick?'choose daypick':''}" ${hide?'hidden':''}>
+    <input type="date" data-field="endDate" min="1900-01-01" max="2199-12-31" value="${esc(entry.endDate??'')}" ${hide?'disabled':''}
+      aria-label="${esc(name)} 종료일" title="연·월·일 선택 · 비워 두면 미정">
+    <span class="enddate-preview" aria-hidden="true">${endDateText(entry.endDate)}</span>
+  </label>`;
+}
+function readEndDate(t){
+  if(!t.validity.valid)throw Error('종료일을 연·월·일까지 선택해 주세요.');
+  return parseEndDate(t.value);
+}
+function refreshEndDate(t){
+  const preview=$('.enddate-preview',t.parentElement);
+  preview.textContent=endDateText(t.value);
 }
 // Keep direct keyboard input and multi-row paste on the original date cell.
 let dateCell=null;
@@ -225,13 +242,18 @@ function rowAction(e,k){
 function extraDetails(e){
   return e&&detailDrafts.has(e.id)?detailRow({...e,...detailDrafts.get(e.id)}):'';
 }
+function entryName(key,entry){
+  if(!entry)return labels(key)+' 새 행';
+  const date=key==='subscription'?endDateText(entry.endDate):dayText(entry.day);
+  return `${labels(key)} ${date} ${entry.title}`;
+}
 function entryRow(k,e){
   const d=e||draft(k);
-  const name=labels(k)+' '+(e?dayText(e.day)+' '+e.title:'새 행');
+  const name=entryName(k,e);
   const attr=e?`data-entry="${e.id}"`:`data-draft="${k}"`;
   return `<div class="line ${e?'':'newline'} ${e?.highlight?'marked':''} ${e&&amountText(e.amount).length>9?'wideamount':''}" ${attr}>
     ${rowHandle(e)}
-    ${dayInput(d,name)}
+    ${k==='subscription'?endDateInput(d,name):dayInput(d,name)}
     ${rowCheck(k,d,!e)}
     ${titleInput(d,name)}
     ${amountInput(d,name)}
@@ -264,7 +286,7 @@ function categoryTable(k){
         ${canCopy?`<button class="copyold" data-act="copy" data-val="${k}" title="지난달 ${labels(k)} 불러오기">${ic('Copy',13)}지난달</button>`:''}`:''}
       <span class="categoryTotal">${cash(sum(rows))}</span>
     </h2>
-    <div class="line colnames"><span></span><span>날짜</span>${fixed?'<span>납부</span>':''}<span class="texthead">항목</span><span class="moneyhead">금액</span><span class="texthead">메모</span><span></span></div>
+    <div class="line colnames"><span></span><span>${k==='subscription'?'종료일':'날짜'}</span>${fixed?'<span>납부</span>':''}<span class="texthead">항목</span><span class="moneyhead">금액</span><span class="texthead">메모</span><span></span></div>
     ${fixed?priorityRows(k,rows,e=>entryRow(k,e)):filledRows(rows,e=>entryRow(k,e))+entryRow(k)}
   </section>`;
 }
@@ -394,13 +416,18 @@ function readEntry(parent){
   const k=parent.dataset.draft, cat=cell(parent,'cat')?.value||k;
   const title=cell(parent,'title').value.trim(), type=typeFor(cat);
   if(!title){focusField(cell(parent,'title'));throw Error('항목을 입력해 주세요.')}
-  let day,amount;
-  try{day=k==='quick'?+cell(parent,'day').value:parseDay(cell(parent,'day').value)}
-  catch(e){focusField(cell(parent,'day'));throw e}
+  const date=cell(parent,cat==='subscription'?'endDate':'day');
+  let day=0,amount,endDate=null;
+  try{
+    if(cat==='subscription')endDate=readEndDate(date);
+    else day=k==='quick'?Number(date.value):parseDay(date.value);
+  }catch(e){focusField(date);throw e}
   try{amount=parseEntryAmount(cell(parent,'amount').value)}
   catch(e){focusField(cell(parent,'amount'));throw e}
-  return asSchedule({id:uid(),cat,type,month:selected,day,title,amount,note:cell(parent,'note')?.value.trim()||'',
-    paid:type!=='fixed'||!!cell(parent,'paid')?.checked},cell(parent,'status')?.value);
+  const entry={id:uid(),cat,type,month:selected,day,title,amount,note:cell(parent,'note')?.value.trim()||'',
+    paid:type!=='fixed'||!!cell(parent,'paid')?.checked};
+  if(cat==='subscription')entry.endDate=endDate;
+  return asSchedule(entry,cell(parent,'status')?.value);
 }
 function announce(message){
   tell(temporary?`${message} · 미리보기 중` : demo?`${message} · 예시 모드`:message);
@@ -414,10 +441,12 @@ async function insert(parent){
   try{
     await record(next=>next.entries.push(entry));
     const d=draft(k);
-    Object.assign(d,{title:'',amount:'',note:'',day:entry.day,paid:false,status:'planned',cat:entry.cat});
+    Object.assign(d,{title:'',amount:'',note:'',endDate:null,day:entry.cat==='subscription'?d.day:entry.day,paid:false,status:'planned',cat:entry.cat});
     if(quick){
       quickCat=entry.cat;
       cell(parent,'status').value='planned';
+      cell(parent,'endDate').value='';
+      refreshEndDate(cell(parent,'endDate'));
       cell(parent,'title').value=cell(parent,'amount').value=cell(parent,'note').value='';
     }
     redrawTables([entry.cat]);
@@ -446,11 +475,14 @@ async function saveDetail(id){
   const note=cell(div,'note').value.trim(), highlight=cell(div,'highlight').checked;
   const e=findEntry(id);
   if(!validMonth(month))throw Error('올바른 월을 선택해 주세요.');
-  if(e.day>days(month))throw Error(`${pretty(month)}에는 ${e.day}일이 없어요. 먼저 날짜를 바꿔 주세요.`);
+  if(e.cat!=='subscription'&&e.day>days(month))throw Error(`${pretty(month)}에는 ${e.day}일이 없어요. 먼저 날짜를 바꿔 주세요.`);
   await record(next=>{
     const item=findEntry(id,next);
     convertEntry(item,cat);
-    if(month!==item.month)delete item.rank;
+    if(month!==item.month){
+      delete item.rank;
+      if(e.cat==='subscription')item.day=Math.min(item.day,days(month));
+    }
     Object.assign(item,{month,note,highlight});
   });
   detailDrafts.delete(id);redrawTables([e.cat,cat]);announce('변경 사항을 저장했어요');
@@ -475,6 +507,7 @@ async function changeCell(t,row){
       refreshSums();return;
     }
     if(f==='day')val=parseDay(t.value,e.month);
+    if(f==='endDate')val=readEndDate(t);
     if(f==='note')val=t.value;
     if(f==='title'){val=t.value.trim();if(!val)throw Error('항목을 비울 수 없어요. 삭제하려면 더보기에서 삭제를 선택하세요.')}
     if(f==='amount'){
@@ -491,7 +524,8 @@ async function changeCell(t,row){
   if(f==='cat'||f==='status'){t.value=e[f];return}
   if(f==='paid')t.checked=val;
   else{
-    t.value=f==='day'?dayText(val):f==='amount'?amountText(val):val;
+    t.value=f==='day'?dayText(val):f==='amount'?amountText(val):(val??'');
+    if(f==='endDate')refreshEndDate(t);
     t.defaultValue=t.value;
     if(f==='amount'){
       row.classList.toggle('wideamount',t.value.length>9);
@@ -504,7 +538,7 @@ async function changeCell(t,row){
       const panel=$(`[data-detail="${id}"]`);
       if(panel){cell(panel,'note').value=val;rememberInput(cell(panel,'note'))}
     }
-    if(f==='title'||f==='day'){
+    if(f==='title'||f==='day'||f==='endDate'){
       const item=findEntry(id);
       refreshRowLabels(row,item);
       if(item.type==='flow')updateScheduleRow(row,item);
@@ -512,8 +546,8 @@ async function changeCell(t,row){
   }
 }
 function refreshRowLabels(row,item){
-  const prefix=labels(item.cat)+' '+dayText(item.day)+' '+item.title;
-  for(const [key,label] of Object.entries({title:'항목',day:'날짜',amount:'금액',note:'메모',cat:'구분',status:'상태'}))cell(row,key)?.setAttribute('aria-label',prefix+' '+label);
+  const prefix=entryName(item.cat,item);
+  for(const [key,label] of Object.entries({title:'항목',day:'날짜',endDate:'종료일',amount:'금액',note:'메모',cat:'구분',status:'상태'}))cell(row,key)?.setAttribute('aria-label',prefix+' '+label);
   cell(row,'title').title=item.title;
   const detailTitle=$('.detail-title',row.parentElement);
   if(detailTitle)detailTitle.textContent=item.title;
@@ -598,6 +632,11 @@ function rememberInput(t){
       area.classList.toggle('scheduled',active);
       area.classList.toggle('inflow',isInflow(t.value));
       $('.statepick',area).hidden=!active;
+      const subscription=t.value==='subscription';
+      cell(area,'day').parentElement.hidden=subscription;
+      const endDate=cell(area,'endDate');
+      endDate.parentElement.hidden=!subscription;
+      endDate.disabled=!subscription;
       cell(area,'status').innerHTML=statusOptions(quickCat,draft(k).status);
     }
     if(f==='cat'&&k==='flow')updateScheduleRow(area,draft(k));
@@ -608,6 +647,7 @@ function rememberInput(t){
 app.addEventListener('input',e=>{
   const t=e.target;
   if(t.matches('.line textarea'))updateCellPreview(t);
+  if(t.dataset.field==='endDate')refreshEndDate(t);
   if(t.matches('textarea[data-piece]'))fitMemo(t);
   const typingDigit=e.inputType==='insertText'&&/^\d$/.test(e.data);
   const validMoney=/^-?(?:\d+|\d{1,3}(?:,\d{3})+)$/.test(t.value);
@@ -640,11 +680,12 @@ app.addEventListener('change',async e=>{
     catch(err){tell(err.message)}
     return;
   }
+  if(t.dataset.field==='endDate')refreshEndDate(t);
   rememberInput(t);
 });
 app.addEventListener('focusin',e=>{
   const t=e.target;
-  if(!t.matches('input[data-field],.line textarea[data-field=title]')||t.type==='checkbox'||t.type==='month')return;
+  if(!t.matches('input[data-field],.line textarea[data-field=title]')||t.type==='checkbox'||t.type==='month'||t.type==='date')return;
   if(t.dataset.field==='day')t.value=t.value.replace(/일|미정/g,'');
   if(t.closest('.line'))t.select();
 });
@@ -673,6 +714,7 @@ app.addEventListener('keydown',async e=>{
     else if(t.closest('#budgetedit'))budgetEdit();
     else if(row?.dataset.entry&&f&&f!=='paid'){t.value=t.defaultValue;t.blur()}
     else if(next&&f&&f!=='paid'&&f!=='cat'&&t.tagName!=='SELECT'){t.value='';rememberInput(t);t.blur()}
+    if(f==='endDate')refreshEndDate(t);
     return;
   }
   if(row&&['day','amount','title'].includes(f)&&['ArrowUp','ArrowDown'].includes(e.key)){
@@ -689,11 +731,11 @@ app.addEventListener('keydown',async e=>{
   if(!row&&!next)return;
   e.preventDefault();
   if(next){
-    if(f==='day'){focusField(cell(next,'title'));return}
+    if(f==='day'||f==='endDate'){focusField(cell(next,'title'));return}
     if(f==='title'&&!cell(next,'amount').value){focusField(cell(next,'amount'));return}
     try{await insert(next)}catch(err){reportError(err)}
   }else if(row.dataset.entry){
-    const to=f==='day'?cell(row,'title'):f==='title'?cell(row,'amount'):null;
+    const to=f==='day'||f==='endDate'?cell(row,'title'):f==='title'?cell(row,'amount'):null;
     if(to&&!to.disabled)focusField(to);
     else{
       const lines=[...row.closest('.sheet').querySelectorAll('.line:not(.colnames)')];
@@ -710,9 +752,9 @@ app.addEventListener('paste',async e=>{
   try{
     if(mask)throw Error('먼저 금액 보기를 켜 주세요.');
     const k=zone.dataset.draft, cat=cell(zone,'cat')?.value||k;
-    const day=k==='quick'?+cell(zone,'day').value:parseDay(cell(zone,'day').value);
+    const day=cat==='subscription'?0:k==='quick'?+cell(zone,'day').value:parseDay(cell(zone,'day').value);
     const schedules=flowCats.includes(cat)||cat==='subscription'?parseSchedulePaste(raw,selected):null;
-    const entries=schedules?missingSchedules(schedules,book):parseLedgerPaste(raw,selected,day).map(row=>
+    const entries=schedules?missingSchedules(schedules,book):parseLedgerPaste(raw,selected,day,cat==='subscription').map(row=>
       asSchedule({...row,id:uid(),month:selected,cat,type:typeFor(cat),paid:!fixedCats.includes(cat)},cell(zone,'status')?.value));
     if(!entries.length)throw Error('이미 있는 입출금 일정입니다.');
     await record(next=>{for(const entry of entries)next.entries.push(entry)});
