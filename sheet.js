@@ -4,7 +4,8 @@
 const defaultLayout=['home','coffee','dining','income','food','transport','hobby','learning','care','event','social','other'];
 const orderKeys=['flow',...fixedCats,...defaultLayout];
 const tableKey=cat=>flowCats.includes(cat)?'flow':cat;
-const drafts=new Map(), detailDrafts=new Map(), opened=new Set(), undoStack=[];
+const drafts=new Map(), detailDrafts=new Map(), undoStack=[];
+let activeArea='', quickMemoOpen=false;
 let writes=Promise.resolve(), outstanding=0, exportScope='month', quickCat='dining';
 const typeFor=k=>flowCats.includes(k)?'flow':fixedCats.includes(k)?'fixed':k==='income'?'income':'expense';
 const defaultDay=()=>selected===current?today.getDate():1;
@@ -29,7 +30,7 @@ function personalDraft(){
   return next;
 }
 function clearSession(){
-  stopMoving();drafts.clear(); detailDrafts.clear(); undoStack.length=0; opened.clear(); quickCat='dining';
+  stopMoving();drafts.clear(); detailDrafts.clear(); undoStack.length=0; activeArea=''; quickMemoOpen=false; quickCat='dining';
   clearTimeout(toastTimer);
   const toast=$('#toast');
   toast.classList.remove('show');toast.textContent='';
@@ -81,12 +82,6 @@ function header(){
       ${ib('next','ChevronRight','다음 달','',19)}
       <button class="btn small" data-act="today">${current<startMonth?'시작 월':'이번 달'}</button>
     </div>
-    <div class="sheettools">
-      <button data-act="undo" id="undo" ${undoStack.length?'':'disabled'} title="마지막 변경 실행 취소">${ic('RotateCcw',15)}실행 취소</button>
-      <button data-act="area" data-val="list">${ic('Search',15)}검색</button>
-      <button data-act="area" data-val="goals">${ic('Target',15)}버킷리스트</button>
-      <button data-act="area" data-val="report">${ic('ChartColumn',15)}리포트</button>
-    </div>
     <div class="tools">
       <span id="savestate">${startButton()}</span>
       ${ib('mask',mask?'EyeOff':'Eye',mask?'금액 보기':'금액 숨기기')}
@@ -97,33 +92,44 @@ function header(){
   </div></header>`;
 }
 function overview(){
-  const {rows,total,income,budget,flows:f,expense}=summary();
-  const uncertain=rows.filter(e=>e.amount===null).length;
-  const part=(k,name,n,sub)=>`<button class="metric ${k}${!n&&f[k]?.open.length?' pending':''}" data-act="jump" data-val="${k}"><span>${name}</span><strong>${cash(n)}</strong><small>${sub}</small></button>`;
-  const outstanding=(a,name)=>a.open.length?`${name} ${a.open.every(e=>e.amount===null)?'미정':cash(sum(a.open))}`:a.done.length?'모두 완료':'등록된 일정 없음';
-  return `<div class="metricpair">${part('rent','월세 입금 완료',sum(f.rent.done),outstanding(f.rent,'받을 돈'))}
-    ${part('loan','대출 출금 완료',sum(f.loan.done),outstanding(f.loan,'나갈 돈'))}</div>
-    <div class="metricpair"><div class="metric net${!f.rent.done.length&&!f.loan.done.length&&(f.rent.open.length||f.loan.open.length)?' pending':''}"><span>월세 − 대출 ${ib('explain','Info','금액 계산 기준','',13)}</span><strong>${cash(f.net)}</strong><small>예상 차액 ${cash(f.estimate)}</small></div>
-    ${part('income','일반 수입',income,'월세 제외')}</div>
-    <div class="metricpair">${part('expense','생활비 합계',total,`소비 ${cash(sum(expense))}${uncertain?` · 금액 미정 ${uncertain}건`:''}`)}
+  const {fixed,expense,income,incomeRows,total,budget}=summary();
+  function part(key,label,amount,rows){
+    const unknown=rows.filter(e=>e.amount===null).length;
+    return `<button class="metric ${key}" data-act="jump" data-val="${key}"><span>${label}</span><strong>${cash(amount)}</strong>${unknown?`<small>금액 미정 ${unknown}건</small>`:''}</button>`;
+  }
+  const budgetNote=budget?`${total>budget?'예산 초과':'남은 예산'} ${cash(Math.abs(budget-total))}`:'고정지출 + 소비지출';
+  return `<div class="metricpair">
+    ${part('income','일반 수입',income,incomeRows)}
+    ${part('expense','소비지출',sum(expense),expense)}
+  </div>
+  <div class="metricpair">
+    ${part('fixed','고정지출',sum(fixed),fixed)}
     <button class="metric budget ${budget&&total>budget?'excess':''}" data-act="budget" title="생활비 예산 설정">
-      <span>${budget?(total>budget?'예산 초과':'남은 예산'):'생활비 예산'} ${ic('Pencil',12)}</span>
-      ${budget?`<strong>${cash(Math.abs(budget-total))}</strong><small>예산 ${cash(budget)}</small>`:`<b>예산 설정</b><small>고정지출 · 구독 · 소비</small>`}
-    </button></div>`;
+      <span>생활비 합계 ${ic('Pencil',12)}</span><strong>${cash(total)}</strong><small>${budgetNote}</small>
+    </button>
+  </div>`;
 }
 function quickEntry(){
   const d=draft('quick'),flow=flowCats.includes(d.cat),subscription=d.cat==='subscription';
-  return `<form id="quick" class="quick ${flow?'scheduled':''} ${isInflow(d.cat)?'inflow':''}" autocomplete="off" data-draft="quick">
-    <div class="quick-part quick-first"><b>${ic('Pencil',14)}빠른 입력</b>
-    <label class="choose daypick" ${subscription?'hidden':''}>${ic('CalendarDays',14)}<select data-field="day" aria-label="빠른 입력 날짜">${dayOptions(selected,d.day)}</select>${ic('ChevronDown',12)}</label>
+  const memoOpen=quickMemoOpen||!!d.note;
+  return `<form id="quick" class="quick ${flow?'scheduled':''} ${isInflow(d.cat)?'inflow':''}" autocomplete="off" data-draft="quick" aria-label="빠른 입력">
+    <label class="choose daypick" ${subscription?'hidden':''}><select data-field="day" aria-label="빠른 입력 날짜">${dayOptions(selected,d.day)}</select>${ic('ChevronDown',12)}</label>
     ${endDateInput(d,'빠른 입력',true,!subscription)}
     <label class="choose catpick"><select data-field="cat" aria-label="빠른 입력 분류">${categoryOptions(d.cat)}</select>${ic('ChevronDown',12)}</label>
-    </div><div class="quick-part quick-value"><input data-field="title" aria-label="빠른 입력 항목" maxlength="180" placeholder="항목 입력" value="${esc(d.title)}">
+    <input data-field="title" aria-label="빠른 입력 항목" maxlength="180" placeholder="항목 입력" value="${esc(d.title)}">
     <label class="qamount"><input data-field="amount" aria-label="빠른 입력 금액" inputmode="numeric" placeholder="금액" title="비워 두거나 미정을 입력할 수 있어요" value="${mask?'':esc(d.amount)}" ${mask?'disabled':''}><span>원</span></label>
-    </div><div class="quick-part quick-last"><label class="choose statepick" ${flow?'':'hidden'}><select data-field="status" aria-label="빠른 입력 상태">${statusOptions(d.cat,d.status)}</select>${ic('ChevronDown',12)}</label>
-    <input data-field="note" aria-label="빠른 입력 메모" placeholder="메모" maxlength="600" value="${esc(d.note)}">
-    <button class="btn primary" type="submit">${ic('Plus',15)}추가</button></div>
+    <label class="choose statepick" ${flow?'':'hidden'}><select data-field="status" aria-label="빠른 입력 상태">${statusOptions(d.cat,d.status)}</select>${ic('ChevronDown',12)}</label>
+    <button type="button" class="quick-note btn" data-act="quickNote" aria-controls="quickMemo" aria-expanded="${memoOpen}">메모</button>
+    <input id="quickMemo" data-field="note" aria-label="빠른 입력 메모" placeholder="메모" maxlength="600" value="${esc(d.note)}" ${memoOpen?'':'hidden'}>
+    <button class="btn primary" type="submit">${ic('Plus',14)}추가</button>
   </form>`;
+}
+function quickMemo(open){
+  quickMemoOpen=open;
+  const field=$('#quickMemo'),toggle=$('#quick .quick-note');
+  field.hidden=!open;
+  toggle.setAttribute('aria-expanded',String(open));
+  if(open)field.focus({preventScroll:true});
 }
 function rowCheck(key,d,adding){
   if(!fixedCats.includes(key))return '';
@@ -309,15 +315,20 @@ function bucketList(){
     <div class="goal" data-addgoal="${group}"><input aria-label="${name} 목표 추가" maxlength="180" placeholder="목표 추가" value="${esc(draft('goal-'+group).title)}">${ib('addGoal','Plus',name+' 목표 저장',`data-val="${group}"`,16)}</div></section>`).join('')}</div>`;
 }
 const supplements={list:['거래 내역 검색','Search',listPage],goals:['버킷리스트','Target',bucketList],report:['지출 추이 · 연간 리포트','ChartColumn',()=>chart()+yearPage()]};
-function supplement(k) {
+function supplement(k){
   const [title,icon,body]=supplements[k];
-  return `<details class="supplement" id="area-${k}" ${opened.has(k)?'open':''}>
-    <summary>${ic(icon,17)}${k==='list'?'':selected.slice(0,4)+'년 '}${title}${ic('ChevronDown',17)}</summary>
-    <div class="inside">${opened.has(k)?body():''}</div></details>`;
+  return `<section class="supplement" id="area-${k}" aria-labelledby="area-title">
+    <div class="area-head">
+      <h2 id="area-title" tabindex="-1">${ic(icon,17)}${k==='list'?'':selected.slice(0,4)+'년 '}${title}</h2>
+      <button class="btn small" data-act="area">${ic('ChevronLeft',14)}가계부로 돌아가기</button>
+    </div>
+    <div class="inside">${body()}</div>
+  </section>`;
 }
-function fillArea(k) {
-  const zone=$(`#area-${k}`);
-  if(!zone?.open)return;
+function fillArea(k){
+  if(k!==activeArea)return;
+  const zone=$('#area-'+k);
+  if(!zone)return;
   $('.inside',zone).innerHTML=supplements[k][2]();
   if(k==='report')bindChart();
 }
@@ -325,24 +336,18 @@ function refreshList(){fillArea('list')}
 function draw(){
   closeDayMenu();
   app.innerHTML=`${header()}<main class="wrap">
-    <section id="overview" aria-label="월간 합계">${overview()}</section>
-    <div id="budgetedit" hidden></div>
-    ${balanceCurtain()}
-    ${quickEntry()}
-    <div id="board">${board()}</div>
-    <div id="extras">${Object.keys(supplements).map(supplement).join('')}</div>
+    <div id="ledgerView" ${activeArea?'hidden':''}>
+      <section id="overview" aria-label="월간 합계">${overview()}</section>
+      <div id="budgetedit" hidden></div>
+      ${balanceCurtain()}
+      ${quickEntry()}
+      <div id="board">${board()}</div>
+    </div>
+    ${activeArea?supplement(activeArea):''}
     <footer>${temporary?'미리보기 중입니다. 수정한 내용은 저장하기 전까지 이 탭에서만 유지됩니다.':demo?'예시에서 바꾼 내용은 새로고침하면 사라져요.':'이 브라우저에만 '+(keyBundle?'암호화해 ':'')+'저장됩니다.'}<button class="textbtn" data-act="${demo?'start':'settings'}">${demo?'내 가계부 시작':'설정 및 백업'}</button><button class="textbtn" data-act="top">맨 위로 ${ic('ChevronUp',14)}</button></footer>
     </main>`;
-  document.title=`${pretty(selected)} 가계부 · 차곡`;
-  document.querySelectorAll('.supplement').forEach(zone=>{
-    zone.ontoggle=()=>{
-      if(!zone.isConnected)return;
-      const k=zone.id.slice(5);
-      if(zone.open){opened.add(k);if(!$('.inside',zone).innerHTML)fillArea(k)}
-      else{opened.delete(k);$('.inside',zone).replaceChildren()}
-    };
-  });
-  if(opened.has('report'))bindChart();
+  document.title=`${pretty(selected)} ${activeArea?supplements[activeArea][0]:'가계부'} · 차곡`;
+  if(activeArea==='report')bindChart();
   placeTables();
   fitMemos(app);
 }
@@ -355,7 +360,6 @@ function refreshSums() {
   $('#overview').innerHTML=overview();
   if($('#comparison'))$('#comparison').innerHTML=comparisonMarkup();
   $('#savestate').innerHTML=startButton();
-  $('#undo').disabled=!undoStack.length;
   const {rows,flows}=summary();
   $('#flowbadges').innerHTML=flowBadges(flows);
   for(const k of orderKeys.slice(1)){
@@ -364,7 +368,7 @@ function refreshSums() {
     $('.categoryTotal',table).textContent=cash(sum(entries));
     if(fixedCats.includes(k))$('.paidcount',table).textContent=paidCount(entries);
   }
-  if(!$('#area-list').contains(document.activeElement))refreshList();
+  if(!$('#area-list')?.contains(document.activeElement))refreshList();
   fillArea('report');
 }
 function redrawTables(ks=orderKeys){
@@ -392,15 +396,17 @@ function jump(k) {
   }
   focusField($(`#cat-${k} .newline [data-field=title]`),true);
 }
-function showArea(k){
-  const zone=$(`#area-${k}`);
-  zone.open=true;
-  opened.add(k);
-  fillArea(k);
-  zone.scrollIntoView({block:'start'});
+function showArea(k=''){
+  if(k&&!Object.hasOwn(supplements,k))return;
+  stopMoving();
+  closeDialog();
+  activeArea=k;
+  draw();
+  window.scrollTo(0,0);
   if(k==='list')focusField($('#query'));
+  else if(k)$('#area-title').focus({preventScroll:true});
+  else $('.brand').focus({preventScroll:true});
 }
-
 
 function parseDay(raw,m=selected) {
   const str=String(raw).trim();
@@ -448,6 +454,7 @@ async function insert(parent){
       cell(parent,'endDate').value='';
       refreshEndDate(cell(parent,'endDate'));
       cell(parent,'title').value=cell(parent,'amount').value=cell(parent,'note').value='';
+      quickMemo(false);
     }
     redrawTables([entry.cat]);
     const target=quick?$('#quick'):$(`#cat-${k} .newline`);
@@ -581,13 +588,16 @@ async function sheetAction(a,v,id){
   switch(a){
     case 'settle':case 'move':case 'swap':case 'moveTo':case 'swapTo':case 'step':case 'dateOrder':case 'moveClose':
       await moveAction(a,v,id);break;
-    case 'top':case 'page':window.scrollTo(0,0);break;
+    case 'top':window.scrollTo(0,0);break;
+    case 'page':if(activeArea)showArea();else window.scrollTo(0,0);break;
     case 'jump':jump(v);break;
     case 'area':showArea(v);break;
-    case 'add':focusField(cell($('#quick'),'title'),true);break;
+    case 'openMonth':activeArea='';go(v);break;
+    case 'quickNote':quickMemo($('#quickMemo').hidden);break;
+    case 'add':if(activeArea)showArea();focusField(cell($('#quick'),'title'),true);break;
     case 'edit':{
       const e=findEntry(id);
-      if(selected!==e.month)go(e.month);
+      if(activeArea||selected!==e.month){activeArea='';go(e.month)}
       const row=$(`[data-entry="${id}"]`);
       focusField(cell(row,'title'),true);break;
     }
@@ -704,9 +714,6 @@ app.addEventListener('focusout',e=>{
 app.addEventListener('keydown',async e=>{
   if(e.isComposing||e.keyCode===229||dialog.open)return;
   const t=e.target, f=t.dataset.field, row=t.closest('.line'), next=t.closest('[data-draft]');
-  if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='z'&&!t.matches('input,select,textarea')){
-    e.preventDefault();$('#undo')?.click();return;
-  }
   if(e.key==='Escape'){
     if($('#moveMenu')){stopMoving(true);return}
     if(t.tagName==='SELECT')return;
@@ -823,8 +830,10 @@ function placeTables(){
   for(const grid of document.querySelectorAll('.priority,#groups')){
     const across=Number(getComputedStyle(grid).getPropertyValue('--across'))||1;
     const tables=[...grid.children];
-    for(let i=0;i<tables.length;i+=across){
-      const band=tables.slice(i,i+across).map(table=>{
+    for(let i=0;i<tables.length;){
+      // The schedule takes a full row. Fixed bills and subscriptions share the next row.
+      const columns=tables[i].id==='cat-flow'?1:across;
+      const band=tables.slice(i,i+columns).map(table=>{
         const open=$('.filled',table),done=$('.settled',table);
         return {table,open,done,n:open.querySelectorAll('.record').length,
           paid:done?.querySelectorAll('.record').length||0};
@@ -835,6 +844,7 @@ function placeTables(){
         fillTracks(table,open,max-n,false);
         if(done)fillTracks(table,done,paidMax-paid,true);
       }
+      i+=columns;
     }
   }
 }

@@ -214,14 +214,12 @@ header{position:sticky;top:0;z-index:8;background:white;border-color:var(--outli
 .period{gap:3px}
 .period h1{font-size:18px;letter-spacing:-.03em}
 .period .btn{min-height:25px;font-size:11.5px;font-weight:550;border-radius:5px;padding-inline:9px}
-.tools{gap:4px;margin-left:0}
+.tools{gap:4px;margin-inline-start:auto}
 .tools .iconbtn{color:#52616b;width:29px;height:30px}
 .tools .icon{max-width:17px}
-#savestate,.saved,.example,#budgetedit,#budgetedit label,.quick b,.choose,.qamount,.boardbar,.sheettools,.guidekeys,.editbuttons,.detailmove,.supplement summary,.metric span,.sheetops,#flowbadges,.movehead,.step{display:flex;align-items:center}
-.sheettools{gap:17px;margin-left:auto;padding-right:17px;border-right:1px solid var(--line)}
-.sheettools button,.copyold{font-size:12px;color:#475963;font-weight:550;gap:5px;white-space:nowrap;min-height:25px}
-.sheettools button:hover,.copyold:hover{color:var(--green)}
-.sheettools button:disabled{color:#84919a;opacity:.8;cursor:default}
+#savestate,.saved,.example,#budgetedit,#budgetedit label,.choose,.qamount,.boardbar,.guidekeys,.editbuttons,.detailmove,.metric span,.sheetops,#flowbadges,.movehead,.step{display:flex;align-items:center}
+.copyold{font-size:12px;color:#475963;font-weight:550;gap:5px;white-space:nowrap;min-height:25px}
+.copyold:hover{color:var(--green)}
 #savestate{gap:8px;margin-right:6px}
 .saved,.example,.startbtn{font-size:12px;font-weight:550;color:var(--sub);white-space:nowrap}
 .saved{color:#397567;gap:4px}
@@ -236,30 +234,25 @@ header{position:sticky;top:0;z-index:8;background:white;border-color:var(--outli
 .metric b{font-size:16px;font-weight:610;color:var(--green)}
 .metric small{color:#63737d;font-weight:470;font-size:11.5px;line-height:1.3}
 .metric+.metric::before{content:'';position:absolute;width:1px;background:var(--grid);inset:16% auto 16% 0}
-.metric.rent strong{color:#007454}
-.metric.loan strong{color:#315b9e}
-.metric.net strong{color:#172e32}
-.metric.excess strong{color:#b4462c}
-.metric .iconbtn{width:16px;height:15px;color:#596f78}
+.metric.income strong{color:#007454}
+.metric.budget strong{color:#172e32}
+.metric.excess small{color:#a24129;font-weight:600}
+.metric.budget span svg{color:#516673}
 button.metric:hover{background:#edf6f3}
 .metric:focus-visible{outline-offset:-3px}
 #budgetedit{gap:10px;justify-content:flex-end;font-size:13px;padding-top:9px}
 #budgetedit input{padding:6px 8px;margin:0 5px 0 9px;text-align:right;width:140px}
-.quick b{gap:6px;color:#344440;margin-right:7px;font-weight:680;white-space:nowrap;font-size:13px}
-.quick b svg,.daypick>svg:first-child{color:var(--green)}
-.quick-part>input,.choose,.qamount,#budgetedit input,.editline input,.editline select,.editline textarea{background:white;border:1px solid #d7dfe3;border-radius:5px;outline:none;min-width:0}
-.quick-part>input,.choose,.qamount,.quick .btn{height:31px;min-height:0}
+.quick>input,.choose,.qamount,#budgetedit input,.editline input,.editline select,.editline textarea{background:white;border:1px solid #d7dfe3;border-radius:5px;outline:none;min-width:0}
+.quick>input,.choose,.qamount,.quick .btn{height:29px;min-height:0}
 .quick input,.quick select{width:100%;padding:0 9px;background:transparent;outline:none}
 .quick input::placeholder,.line input::placeholder,.line textarea::placeholder,.goal input::placeholder{color:#788891;font-weight:440}
 .choose{position:relative;gap:0}
 .choose select{appearance:none;position:absolute;inset:0;padding-right:22px;font-weight:530}
 .choose .icon:last-child{margin:0 7px 0 auto;pointer-events:none;color:#65757c}
-.daypick>.icon:first-child{margin-left:9px;pointer-events:none}
-.daypick select{padding-left:29px}
 .qamount input{text-align:right;padding-right:6px;height:100%}
 .qamount span{padding-right:9px;color:var(--sub)}
 .quick .btn{border-radius:5px;font-size:12.5px;gap:4px;padding:0 17px}
-.quick-part>input:focus,.choose:focus-within,.qamount:focus-within,#budgetedit input:focus,.editline :is(input,textarea,select):focus{box-shadow:0 0 0 2px #0a9a701a;border-color:#0b9a77}
+.quick>input:focus,.choose:focus-within,.qamount:focus-within,#budgetedit input:focus,.editline :is(input,textarea,select):focus{box-shadow:0 0 0 2px #0a9a701a;border-color:#0b9a77}
 .quick option,.line option{font-size:13px}
 .boardbar{height:39px;gap:10px}
 .boardbar h2{font-size:14px;letter-spacing:-.02em}
@@ -354,11 +347,8 @@ button.metric:hover{background:#edf6f3}
 .editline .markrow{display:flex;align-items:center;gap:4px;cursor:pointer;color:#78531b}
 .editline .markrow input{accent-color:#a5670d;width:15px;height:15px}
 .editline .editbuttons .danger{margin:0}
-.metric.pending small{font-size:clamp(12px,1vw,14px);font-weight:640;color:#284740}
-.metric.pending.loan small{color:#315b9e}
 .line [data-field=amount]:not(:focus){font-variant-numeric:tabular-nums}
 .line textarea[data-field=title]::placeholder{overflow:hidden;text-overflow:ellipsis}
-@media(max-width:925px){.metric.pending small{font-size:11px}}
 .newline{background:#fbfcfd}
 .newline [data-field=day]{color:#6f7f87}
 .newline>.iconbtn{color:#008269}
@@ -372,14 +362,11 @@ button.metric:hover{background:#edf6f3}
 .recent{animation:highlight 1.65s ease-out}
 @keyframes highlight{from{box-shadow:inset 0 0 0 30px #7ae0bb77}to{box-shadow:inset 0 0 0 30px transparent}}
 
-#extras{margin-top:20px;display:grid;gap:10px}
-.supplement{border:1px solid var(--outline);border-radius:8px;background:white;scroll-margin-top:83px;min-width:0}
-.supplement summary{padding:15px 18px;gap:8px;font-weight:650;list-style:none}
-.supplement summary::-webkit-details-marker{display:none}
-.supplement summary svg:first-child{color:var(--green)}
-.supplement summary svg:last-child{margin-left:auto}
-.supplement[open] summary{border-bottom:1px solid var(--line)}
-.supplement[open] summary svg:last-child{transform:rotate(180deg)}
+.supplement{margin-block-start:14px;border:1px solid var(--outline);border-radius:8px;background:white;scroll-margin-top:83px;min-width:0}
+.area-head{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:9px;padding:11px 14px;border-block-end:1px solid var(--line)}
+.area-head h2{font-size:15px}
+.area-head h2 svg{color:var(--green)}
+.settings-views{margin-block-start:13px;border-block-start:1px solid var(--line);padding-block-start:6px}
 .supplement .panel{border:none}
 .trend{display:flex;flex-direction:column;height:260px;position:relative}
 .goalgrid{padding:8px 20px 24px;grid-template-columns:repeat(auto-fit,minmax(218px,1fr));margin-top:0;gap:20px}
@@ -418,11 +405,9 @@ input,button,.sheet{scroll-margin-top:88px;scroll-margin-bottom:50px}
 .moveoptions button:not(:disabled):hover,.step button:not(:disabled):hover{background:#d8ece6;color:#005d4c}
 .replacefile{font-size:12px;margin-top:12px}
 input,button,textarea,select,.sheet,.supplement{scroll-margin-top:68px;scroll-margin-bottom:35px}
-#extras{margin-top:14px;gap:8px}
-.supplement summary{font-size:13px;padding:11px 14px}
 .supplement .filters{flex-wrap:wrap}
 .supplement .filters button,.inputmini,.totals>div,.goal{font-size:13px}
-.supplement .yearrow{font-size:13px;grid-template-columns:5% repeat(6,minmax(0,1fr)) 15% 20px}
+.supplement .yearrow{font-size:13px;grid-template-columns:5% repeat(4,minmax(0,1fr)) 15% 20px}
 .totals b{font-size:19px}
 .supplement .tx{min-height:48px;padding:8px 4px;font-size:13px}
 .supplement .tx small{font-size:12px}
@@ -430,7 +415,6 @@ input,button,textarea,select,.sheet,.supplement{scroll-margin-top:68px;scroll-ma
   :root{--gutter:10px}
   .wrap{width:calc(100% - 32px)}
   .head{gap:14px}
-  .sheettools{gap:13px;padding-right:12px}
   .metric{padding-inline:14px}
   .line input,.line textarea{padding-inline:5px}
   .line [data-field=day]{padding-inline:1px}
@@ -439,13 +423,11 @@ input,button,textarea,select,.sheet,.supplement{scroll-margin-top:68px;scroll-ma
   .sheet h2{gap:5px}
 }
 @media(max-width:1080px){
-  .quick b,.separator{display:none}
+  .separator{display:none}
   .head{gap:9px}
   .tools,#savestate{gap:3px}
   .example{font-size:11px}
   .period{margin:0;gap:1px}
-  .sheettools{gap:10px;padding-right:10px}
-  .sheettools button{font-size:11.5px;gap:3px}
   .metric{padding-inline:9px}
   .flowstate{padding-inline:3px}
   .flowstate svg{right:6px}
@@ -456,14 +438,11 @@ input,button,textarea,select,.sheet,.supplement{scroll-margin-top:68px;scroll-ma
   .sheet h2 .categoryTotal,.sheet h2{font-size:13px}
   .goalgrid{grid-template-columns:repeat(2,minmax(0,1fr))}
   .supplement .yearrow{grid-template-columns:7% repeat(4,minmax(0,1fr)) 12% 18px}
-  .yearpart{display:none}
 }
 @media(max-width:925px){
   .wrap{width:calc(100% - 24px)}
   .head{height:auto;min-height:48px;flex-wrap:wrap;padding:6px 0 5px;gap:5px 15px}
   .tools{margin-left:auto}
-  .sheettools{order:4;flex-basis:100%;justify-content:flex-end;gap:17px;border:none;padding:0}
-  .sheettools button{font-size:12px;gap:5px}
   .metric small{font-size:11px}
   .metric strong,.metric b{font-size:15px}
   .metric span{font-size:11.5px}
@@ -511,25 +490,14 @@ input,button,textarea,select,.sheet,.supplement{scroll-margin-top:68px;scroll-ma
   .period h1{font-size:17px}
   .period .btn{margin-left:auto}
   .period .iconbtn{height:30px}
-  .sheettools{justify-content:space-between;padding:0 2px;gap:4px}
-  .sheettools button{font-size:12px}
   .metric{padding:7px 8px}
   .metric strong,.metric b{font-size:14px;letter-spacing:-.035em}
   .metric small{font-size:10.5px}
   .metric span{font-size:11.5px;gap:3px}
   #budgetedit{flex-wrap:wrap;font-size:12px;gap:6px}
   #budgetedit input{width:110px;margin:0 3px}
-  .quick,.quick.scheduled{grid-template-columns:minmax(88px,.8fr) minmax(30px,.48fr) minmax(0,.95fr) 67px;padding:7px;margin:8px 0 9px;gap:5px}
-  .quick .daypick{grid-column:1}
-  .quick .catpick{grid-column:2/5}
-  .quick.scheduled .catpick{grid-column:2/4}
-  .quick.scheduled .statepick{grid-column:4;grid-row:1}
   .quick .statepick select{padding:0 12px 0 4px;font-size:11.5px}
   .quick .statepick svg{margin-right:2px}
-  .quick:not(.scheduled) [data-field=title],.quick.scheduled [data-field=title]{grid-column:1/3}
-  .quick .qamount{grid-column:3/5}
-  .quick [data-field=note]{grid-column:1/4}
-  .quick .btn{padding-inline:6px}
   .sheet h2{min-height:33px}
   .sheet h2,.sheet h2 .categoryTotal{font-size:13px}
   .line [data-field=day]{font-size:11.5px}
@@ -559,43 +527,55 @@ input,button,textarea,select,.sheet,.supplement{scroll-margin-top:68px;scroll-ma
   .flow .flowtype svg{right:2px}
   .flow .sign{padding-left:4px}
   .line [data-field=amount]{padding-right:3px}
-  .supplement .yearrow{grid-template-columns:8% repeat(3,minmax(0,1fr)) 11px;font-size:11px}
-  .yearrow>*:nth-child(2){display:none}
+  .supplement .yearrow{grid-template-columns:8% repeat(4,minmax(0,1fr)) 11px;font-size:11px}
 }
 @media(max-width:355px){
   .example{display:none}
   .metric small{line-height:1.2}
   .metric strong,.metric b{font-size:12.5px}
   .paidcount{font-size:10px}
-  .sheettools button{font-size:11px}
   .flow h2>svg{display:none}
 }
-/* The same three columns define summary, input, balances and the ledger. */
+/* Summary cards and table pairs share the same two-column grid. */
 :root{
-  --thirds:repeat(3,minmax(0,1fr));--grip:21px;--day:40px;--check:28px;--menu:23px;
+  --pairs:repeat(2,minmax(0,1fr));--grip:21px;--day:40px;--check:28px;--menu:23px;
   --money:clamp(80px,20%,112px);--memo:32%;--inset:7px;--rule-strong:#d5dee1;
 }
 html{scroll-padding-block-start:57px}
-#overview,.quick,.priority,#groups,#balanceBody{display:grid;grid-template-columns:var(--thirds);column-gap:var(--gutter);min-width:0}
+#overview,.priority,#groups,#balanceBody{display:grid;gap:var(--gutter);min-width:0}
+#overview,.priority,#groups{grid-template-columns:var(--pairs)}
 #overview{margin-block-start:12px}
 .metricpair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));border:1px solid var(--outline);border-radius:6px;background:white;overflow:hidden}
 .metricpair:first-child{background:#f6fbfa}
 .metric span{line-height:16px}
 .metric strong,.metric b{min-block-size:23px;display:flex;align-items:center}
 .metric+.metric::before{inset-inline-start:0;inset-inline-end:auto}
-.quick{margin-block:9px var(--gutter);font-size:12.5px;padding:0}
-.quick-part{display:grid;align-items:center;min-width:0;gap:6px}
-.quick-first{grid-template-columns:auto 96px minmax(0,1fr)}
-.quick-value{grid-template-columns:minmax(0,1fr) 35%}
-.quick-last{grid-template-columns:minmax(0,1fr) auto}
-.scheduled .quick-last{grid-template-columns:89px minmax(0,1fr) auto}
-.quick .quick-part>input,.quick .choose,.quick .qamount{background:white}
-.quick .btn{padding-inline:18px}
-.priority,#groups{align-items:stretch}
-.priority{--across:3;row-gap:var(--gutter)}
-#groups{--across:3}
-#groups .sheet{margin-block-end:var(--gutter)}
-#groups{margin-block-end:calc(-1 * var(--gutter))}
+.quick{
+  display:grid;align-items:center;gap:5px;min-inline-size:0;max-inline-size:1000px;
+  margin-block:9px 15px;font-size:12px;
+  grid-template-columns:85px minmax(106px,140px) minmax(0,1fr) 116px 46px 63px
+}
+.quick.scheduled{grid-template-columns:85px minmax(106px,140px) minmax(0,1fr) 116px 88px 46px 63px}
+.quick .btn{padding-inline:4px;white-space:nowrap}
+.quick .primary{grid-column:-2;grid-row:1}
+.quick .quick-note{grid-column:-3;grid-row:1;color:#495b67;background:#eef1f4;border-color:#d7dfe3}
+.quick .quick-note[aria-expanded=true]{background:#deeee8;color:#17584c}
+#quickMemo{grid-column:1/-1;grid-row:2}
+@media(max-width:765px){
+  .quick,.quick.scheduled{max-inline-size:none;grid-template-columns:78px minmax(0,1fr) minmax(68px,23%) 42px 52px}
+  .quick .daypick{grid-column:1;grid-row:1}
+  .quick .catpick{grid-column:2/-1;grid-row:1}
+  .quick.scheduled .catpick{grid-column:2/4}
+  .quick.scheduled .statepick{grid-column:4/-1;grid-row:1}
+  .quick [data-field=title]{grid-column:1/3;grid-row:2}
+  .quick .qamount{grid-column:3;grid-row:2}
+  .quick .quick-note{grid-column:4;grid-row:2}
+  .quick .primary{grid-column:5;grid-row:2}
+  #quickMemo{grid-row:3}
+}
+.quick>input,.quick .choose,.quick .qamount{background:white}
+.priority,#groups{--across:2;align-items:stretch}
+.priority #cat-flow{grid-column:1/-1}
 .sheet{
   --cells:var(--grip) var(--day) minmax(0,1fr) var(--money) var(--memo) var(--menu);
   --extra:0px;display:flex;flex-direction:column;min-inline-size:0;
@@ -624,14 +604,13 @@ html{scroll-padding-block-start:57px}
 }
 
 .sheet.flow{
-  --cells:var(--grip) 34px clamp(60px,14%,78px) minmax(0,1.6fr) clamp(94px,21%,124px) 70px minmax(0,1fr) var(--menu)
+  --cells:var(--grip) var(--day) clamp(70px,9%,112px) minmax(0,1fr) clamp(96px,15%,148px) 92px minmax(0,1.12fr) var(--menu)
 }
 .sheet.flow .flowstate{padding-inline:3px}
 .sheet.flow .flowstate svg{right:5px}
 .sheet.flow .pick select{padding-inline:2px 12px}
 .sheet.flow .sign{padding-inline-start:4px}
-.sheet.flow .colnames .schedulehead b{display:none}
-@media(min-width:640px) and (max-width:1080px){.sheet.flow .colnames .schedulehead b{display:inline}}
+@media(max-width:590px){.sheet.flow .colnames .schedulehead b{display:none}}
 .sheet-name,.flowcount,.paidcount,.categoryTotal{white-space:nowrap}
 .priority h2 .copyold{white-space:nowrap;gap:3px}
 .priority h2 .categoryTotal{margin-inline-start:auto}
@@ -678,15 +657,15 @@ html{scroll-padding-block-start:57px}
 }
 
 /* Private values are mounted only while this disclosure is open. */
-.balances{margin-block-start:9px;border:1px solid var(--outline);border-radius:6px;background:#fff;overflow:hidden}
-.balance-toggle{display:flex;justify-content:start;inline-size:100%;padding:0 12px;min-block-size:33px;gap:7px;font-size:12.5px;color:#344853}
-.balance-toggle>svg:first-child{color:#3e665d}
-.balance-toggle:hover,.balance-toggle[aria-expanded=true]{background:#f2f7f6}
+.balances{margin-block-start:10px;border:1px solid #c4d361;border-radius:6px;background:#fff;overflow:hidden}
+.balance-toggle{display:flex;justify-content:start;inline-size:100%;padding:0 12px;min-block-size:33px;gap:7px;font-size:12.5px;color:#273406;background:#f1fb91}
+.balance-toggle>svg:first-child{color:#455318}
+.balance-toggle:hover,.balance-toggle[aria-expanded=true]{background:#eaf774}
 .balance-toggle:focus-visible{outline-offset:-3px}
 .balance-toggle[aria-expanded=true]>svg:last-child{transform:rotate(180deg)}
 .balance-action{margin-inline-start:auto;white-space:nowrap;color:#325d53;font-weight:595;font-size:12px}
-.balance-hint{color:#6a7981;font-size:11.5px;margin-inline-start:5px}
-#balanceBody{border-block-start:1px solid var(--outline);column-gap:0;grid-template-columns:calc((100% - var(--gutter) * 2) / 3) minmax(0,1fr)}
+.balance-hint{color:#495825;font-size:11.5px;margin-inline-start:5px}
+#balanceBody{border-block-start:1px solid var(--outline);column-gap:0;grid-template-columns:var(--pairs)}
 #balanceBody h3{min-height:31px;padding-inline:11px;display:flex;align-items:center;gap:10px;font-size:12.5px;letter-spacing:-.02em;font-weight:655;flex-wrap:wrap}
 #principalTotal{margin-inline-start:auto;font-weight:650;font-size:12.5px;letter-spacing:0}
 .balance-expenses{min-inline-size:0;border-inline-end:1px solid var(--rule-strong)}
@@ -733,7 +712,6 @@ html{scroll-padding-block-start:57px}
 [data-piece=approx]:focus-visible{outline-offset:1px}
 @media(max-width:1280px){
   :root{--day:38px;--grip:20px;--check:26px;--menu:22px;--inset:5px;--money:clamp(78px,21%,108px);--memo:31%}
-  .quick-first{grid-template-columns:auto 95px minmax(0,1fr)}
   .balance-line>*,.compare-row>*{padding-inline:8px}
   .balance-line textarea{padding-inline:8px}
 }
@@ -744,9 +722,6 @@ html{scroll-padding-block-start:57px}
   .fixed .copyold svg{display:none}
 }
 @media(max-width:1080px){
-  #groups{--across:2;grid-template-columns:repeat(2,minmax(0,1fr))}
-  .priority{--across:1;grid-template-columns:minmax(0,1fr)}
-  .quick-first{grid-template-columns:95px minmax(0,1fr)}
   .quick .btn{padding-inline:12px}
   .sheet.flow{--cells:var(--grip) var(--day) 73px minmax(0,1fr) 100px 82px minmax(0,1fr) var(--menu)}
   .balance-line{grid-template-columns:68px 136px 78px minmax(0,1fr)}
@@ -754,10 +729,6 @@ html{scroll-padding-block-start:57px}
 @media(max-width:925px){
   html{scroll-padding-block-start:85px}
   .quick,.quick.scheduled{padding:0;gap:6px}
-  .quick-first{grid-template-columns:92px minmax(0,1fr)}
-  .quick-value{grid-template-columns:minmax(0,1fr) 100px}
-  .quick-part{gap:5px}
-  .scheduled .quick-last{grid-template-columns:80px minmax(0,1fr) auto}
   .quick .btn{padding-inline:8px}
   #balanceBody{grid-template-columns:minmax(0,1fr)}
   .balance-expenses{border-inline-end:none;border-block-end:1px solid var(--rule-strong)}
@@ -765,33 +736,13 @@ html{scroll-padding-block-start:57px}
   .balance-expenses br{display:none}
 }
 @media(max-width:765px){
-  #overview{row-gap:0;column-gap:0;border:1px solid var(--outline);overflow:hidden;background:white;border-radius:6px}
-  .metricpair{display:contents}
-  .metric:nth-child(2)::before,.net::before,.expense::before{content:'';position:absolute;inset-block:15%;inset-inline-start:0;width:1px;background:var(--grid)}
-  .metric.income::before{display:none}
-  .metric.income,.metric.expense,.metric.budget{border-block-start:1px solid var(--grid)}
-  .metric.rent,.metric.loan,.metric.net{background:#f6fbfa}
+  #overview{grid-template-columns:minmax(0,1fr);row-gap:7px}
   .metric strong,.metric b{min-block-size:18px}
-  .quick,.quick.scheduled{grid-template-columns:95px minmax(0,1fr) minmax(110px,1fr) 82px;gap:6px}
-  .quick-part{display:contents}
-  .quick:not(.scheduled) [data-field=title]{grid-column:3/5}
-  .quick.scheduled .statepick{grid-column:3/5;grid-row:1}
-  .quick.scheduled [data-field=title]{grid-column:1/3}
-  .quick.scheduled .qamount{grid-column:3/5}
-  .quick [data-field=note]{grid-column:2/4}
-  .quick.scheduled [data-field=note]{grid-column:1/4}
 }
 @media(max-width:680px){
   :root{--grip:21px;--day:35px;--menu:23px;--money:clamp(72px,21%,110px);--memo:30%}
   html{scroll-padding-block-start:110px}
-  #groups{--across:1;grid-template-columns:minmax(0,1fr)}
-  .quick,.quick.scheduled{grid-template-columns:minmax(88px,.8fr) minmax(30px,.48fr) minmax(0,.95fr) 67px;padding:0;gap:5px;margin-block:8px 9px}
-  .quick .catpick{grid-column:2/5}
-  .quick.scheduled .catpick{grid-column:2/4}
-  .quick.scheduled .statepick{grid-column:4;grid-row:1}
-  .quick:not(.scheduled) [data-field=title],.quick.scheduled [data-field=title]{grid-column:1/3}
-  .quick .qamount{grid-column:3/5}
-  .quick [data-field=note]{grid-column:1/4}
+  #groups,.priority{--across:1;grid-template-columns:minmax(0,1fr)}
   .flow .writing{border-inline-end:1px solid #7f8c951f}
   .flow .memocell{border-inline-end:0}
   .flow .flowstate select{max-block-size:24px}
