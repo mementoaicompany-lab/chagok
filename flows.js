@@ -58,6 +58,15 @@ function updateScheduleRow(row,e){
   status.title=pastDue(e)?'예정일이 지났어요. 실제 입출금 여부를 확인해 주세요.':stateLabel(e);
   $('.sign',row).textContent=mask?'':isInflow(e.cat)?'+':'−';
 }
+function flowColumnNames({property=false,subscription=false}={}){
+  return `<div class="line colnames"><span></span><span class="datehead">${subscription?'종료일':'날짜'}</span><span>구분</span><span class="texthead schedulehead">${property?'<b>건물명 ·&nbsp;</b>':''}항목</span><span class="moneyhead">금액</span><span>상태</span><span class="texthead">메모</span><span></span></div>`;
+}
+function flowAmountInput(d,name,showSign=true){
+  return `<label class="flowmoney"><span class="sign" ${showSign?'':'hidden'} ${d.id&&d.amount===null?'style="visibility:hidden"':''}>${mask?'':isInflow(d.cat)?'+':'−'}</span>${amountInput(d,name)}</label>`;
+}
+function flowStatusInput(d,name,hidden=false){
+  return `<label class="pick flowstate" ${hidden?'hidden':''}><select data-field="status" aria-label="${esc(name)} 상태" title="${d.id&&pastDue(d)?'예정일이 지났어요. 실제 입출금 여부를 확인해 주세요.':stateLabel(d)}">${statusOptions(d.cat,d.status)}</select>${ic('ChevronDown',11)}</label>`;
+}
 function flowRow(key,e){
   const adding=!e, d=e||draft(key), k=d.cat;
   const name=adding?`${labels(key)} 새 일정`:`${labels(k)} ${dayText(e.day)} ${e.title}`;
@@ -67,8 +76,8 @@ function flowRow(key,e){
     ${dayInput(d,name)}
     <label class="pick flowtype"><select data-field="cat" aria-label="${esc(name)} 구분">${flowOptions(k,adding?flowGroups[key].cats:flowCats)}</select>${ic('ChevronDown',11)}</label>
     ${titleInput(d,name,'항목 추가')}
-    <label class="flowmoney"><span class="sign" ${e?.amount===null?'style="visibility:hidden"':''}>${mask?'':isInflow(k)?'+':'−'}</span>${amountInput(d,name)}</label>
-    <label class="pick flowstate"><select data-field="status" aria-label="${esc(name)} 상태" title="${e&&pastDue(e)?'예정일이 지났어요. 실제 입출금 여부를 확인해 주세요.':stateLabel(d)}">${statusOptions(k,d.status)}</select>${ic('ChevronDown',11)}</label>
+    ${flowAmountInput(d,name)}
+    ${flowStatusInput(d,name)}
     ${noteInput(d,name)}
     ${rowAction(e,key)}
   </div>${extraDetails(e)}`;
@@ -90,7 +99,7 @@ function flowTable(key){
         ${primary&&!demo&&!book.entries.some(e=>e.type==='flow')?`<button class="copyold" data-act="import">${ic('FolderOpen',13)}일정 가져오기</button>`:''}
         ${copy?`<button class="copyold" data-act="copyFlow" title="지난달 월세와 대출 불러오기">${ic('Copy',13)}지난달</button>`:''}
       </span></h2>
-    <div class="line colnames"><span></span><span>날짜</span><span>구분</span><span class="texthead schedulehead">${primary?'<b>건물명 ·&nbsp;</b>':''}항목</span><span class="moneyhead">금액</span><span>상태</span><span class="texthead">메모</span><span></span></div>
+    ${flowColumnNames({property:primary})}
     ${priorityRows(key,rows,e=>flowRow(key,e))}
   </section>`;
 }

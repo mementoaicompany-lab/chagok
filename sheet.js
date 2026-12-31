@@ -6,7 +6,7 @@ const categoryKeys=[...fixedCats,...defaultLayout];
 const orderKeys=[...flowTableKeys,...categoryKeys];
 const tableKey=cat=>flowTableKeys.find(key=>flowGroups[key].cats.includes(cat))||cat;
 const drafts=new Map(), detailDrafts=new Map(), undoStack=[];
-let activeArea='', quickMemoOpen=false;
+let activeArea='';
 let writes=Promise.resolve(), outstanding=0, exportScope='month', quickCat='dining';
 const typeFor=k=>flowCats.includes(k)?'flow':fixedCats.includes(k)?'fixed':k==='income'?'income':'expense';
 const defaultDay=()=>selected===current?today.getDate():1;
@@ -32,7 +32,7 @@ function personalDraft(){
   return next;
 }
 function clearSession(){
-  stopMoving();drafts.clear(); detailDrafts.clear(); undoStack.length=0; activeArea=''; quickMemoOpen=false; quickCat='dining';
+  stopMoving();drafts.clear(); detailDrafts.clear(); undoStack.length=0; activeArea=''; quickCat='dining';
   clearTimeout(toastTimer);
   const toast=$('#toast');
   toast.classList.remove('show');toast.textContent='';
@@ -108,25 +108,22 @@ function overview(){
 }
 function quickEntry(){
   const d=draft('quick'),flow=flowCats.includes(d.cat),subscription=d.cat==='subscription';
-  const memoOpen=quickMemoOpen||!!d.note;
-  return `<form id="quick" class="quick ${flow?'scheduled':''} ${isInflow(d.cat)?'inflow':''}" autocomplete="off" data-draft="quick" aria-label="빠른 입력">
-    <label class="choose daypick" ${subscription?'hidden':''}><select data-field="day" aria-label="빠른 입력 날짜">${dayOptions(selected,d.day)}</select>${ic('ChevronDown',12)}</label>
-    ${endDateInput(d,'빠른 입력',true,!subscription)}
-    <label class="choose catpick"><select data-field="cat" aria-label="빠른 입력 분류">${categoryOptions(d.cat)}</select>${ic('ChevronDown',12)}</label>
-    <input data-field="title" aria-label="빠른 입력 항목" maxlength="180" placeholder="항목 입력" value="${esc(d.title)}">
-    <label class="qamount"><input data-field="amount" aria-label="빠른 입력 금액" inputmode="numeric" placeholder="금액" title="비워 두거나 미정을 입력할 수 있어요" value="${mask?'':esc(d.amount)}" ${mask?'disabled':''}><span>원</span></label>
-    <label class="choose statepick" ${flow?'':'hidden'}><select data-field="status" aria-label="빠른 입력 상태">${statusOptions(d.cat,d.status)}</select>${ic('ChevronDown',12)}</label>
-    <button type="button" class="quick-note btn" data-act="quickNote" aria-controls="quickMemo" aria-expanded="${memoOpen}">메모</button>
-    <input id="quickMemo" data-field="note" aria-label="빠른 입력 메모" placeholder="메모" maxlength="600" value="${esc(d.note)}" ${memoOpen?'':'hidden'}>
-    <button class="btn primary" type="submit">${ic('Plus',14)}추가</button>
+  const name='빠른 입력';
+  return `<form id="quick" class="quick-sheet ${flow?'flow':''}" autocomplete="off" data-draft="quick" aria-label="${name}">
+    ${flowColumnNames({subscription})}
+    <div class="line newline ${isInflow(d.cat)?'inflow':''}">
+      <span class="emptygrip"></span>
+      ${dayInput(d,name,{direct:true,hidden:subscription})}
+      ${endDateInput(d,name,!subscription)}
+      <label class="pick flowtype"><select data-field="cat" aria-label="${name} 분류">${categoryOptions(d.cat)}</select>${ic('ChevronDown',11)}</label>
+      ${titleInput(d,name)}
+      ${flowAmountInput(d,name,flow)}
+      ${flowStatusInput(d,name,!flow)}
+      <span data-empty-status aria-hidden="true" ${flow?'hidden':''}></span>
+      ${noteInput(d,name)}
+      <button type="submit" class="iconbtn" aria-label="빠른 입력 추가" title="빠른 입력 추가">${ic('Plus',16)}</button>
+    </div>
   </form>`;
-}
-function quickMemo(open){
-  quickMemoOpen=open;
-  const field=$('#quickMemo'),toggle=$('#quick .quick-note');
-  field.hidden=!open;
-  toggle.setAttribute('aria-expanded',String(open));
-  if(open)field.focus({preventScroll:true});
 }
 function rowCheck(key,d,adding){
   if(!fixedCats.includes(key))return '';
@@ -135,12 +132,14 @@ function rowCheck(key,d,adding){
 function dayText(day){
   return day?String(day).replace(/일$/,'')+'일':'미정';
 }
-function dayInput(d,name){
-  return `<input data-field="day" aria-label="${esc(name)} 날짜" inputmode="numeric" enterkeyhint="next" maxlength="4" value="${esc(d.day===''?'':dayText(d.day))}" placeholder="미정" aria-haspopup="dialog" aria-expanded="false" title="날짜 또는 미정 선택 · 직접 입력 가능">`;
+function dayInput(d,name,{direct=false,hidden=false}={}){
+  const picker=direct?'':'aria-haspopup="dialog" aria-expanded="false"';
+  const hint=direct?'일자를 입력하거나 비워 두세요':'날짜 또는 미정 선택 · 직접 입력 가능';
+  return `<input data-field="day" aria-label="${esc(name)} 날짜" inputmode="numeric" enterkeyhint="next" maxlength="4" value="${esc(d.day===''?'':dayText(d.day))}" placeholder="미정" ${picker} ${hidden?'hidden':''} title="${hint}">`;
 }
 const endDateText=date=>date?date.replaceAll('-','.'): '미정';
-function endDateInput(entry,name,quick=false,hide=false){
-  return `<label class="enddate-cell ${quick?'choose daypick':''}" ${hide?'hidden':''}>
+function endDateInput(entry,name,hide=false){
+  return `<label class="enddate-cell" ${hide?'hidden':''}>
     <input type="date" data-field="endDate" min="1900-01-01" max="2199-12-31" value="${esc(entry.endDate??'')}" ${hide?'disabled':''}
       aria-label="${esc(name)} 종료일" title="연·월·일 선택 · 비워 두면 미정">
     <span class="enddate-preview" aria-hidden="true">${endDateText(entry.endDate)}</span>
@@ -156,6 +155,7 @@ function refreshEndDate(t){
 }
 // Keep direct keyboard input and multi-row paste on the original date cell.
 let dateCell=null;
+const dayPickerInput='.line input[data-field=day][aria-haspopup=dialog]';
 function closeDayMenu(){
   $('#dayMenu')?.remove();
   dateCell?.setAttribute('aria-expanded','false');
@@ -197,10 +197,10 @@ function openDayMenu(t,keyboard=false){
 }
 app.addEventListener('pointerdown',e=>{
   // On touch screens the month grid takes the place of the software keyboard.
-  if(e.target.matches('.line input[data-field=day]'))e.target.inputMode=e.pointerType==='touch'?'none':'numeric';
+  if(e.target.matches(dayPickerInput))e.target.inputMode=e.pointerType==='touch'?'none':'numeric';
 });
 app.addEventListener('click',e=>{
-  if(e.target.matches('.line input[data-field=day]'))openDayMenu(e.target);
+  if(e.target.matches(dayPickerInput))openDayMenu(e.target);
 });
 app.addEventListener('input',e=>{if(e.target===dateCell)closeDayMenu()});
 function dismissDayMenu(e){
@@ -209,7 +209,7 @@ function dismissDayMenu(e){
 document.addEventListener('pointerdown',dismissDayMenu,true);
 document.addEventListener('focusin',dismissDayMenu,true);
 document.addEventListener('keydown',e=>{
-  if(e.altKey&&e.key==='ArrowDown'&&e.target.matches?.('.line input[data-field=day]')){
+  if(e.altKey&&e.key==='ArrowDown'&&e.target.matches?.(dayPickerInput)){
     e.preventDefault();e.stopPropagation();openDayMenu(e.target,true);
   }else if(dateCell&&e.key==='Escape'){
     e.preventDefault();e.stopPropagation();
@@ -340,7 +340,7 @@ function draw(){
           <section id="overview" aria-label="월간 합계">${overview()}</section>
           <div id="budgetedit" hidden></div>
         </div>
-        <div class="quick-entry">${quickEntry()}</div>
+        ${quickEntry()}
       </div>
       ${balanceCurtain()}
       <div id="board">${board()}</div>
@@ -431,7 +431,7 @@ function readEntry(parent){
   let day=0,amount,endDate=null;
   try{
     if(cat==='subscription')endDate=readEndDate(date);
-    else day=k==='quick'?Number(date.value):parseDay(date.value);
+    else day=parseDay(date.value);
   }catch(e){focusField(date);throw e}
   try{amount=parseEntryAmount(cell(parent,'amount').value)}
   catch(e){focusField(cell(parent,'amount'));throw e}
@@ -456,10 +456,12 @@ async function insert(parent){
     if(quick){
       quickCat=entry.cat;
       cell(parent,'status').value='planned';
+      cell(parent,'day').value=dayText(d.day);
       cell(parent,'endDate').value='';
       refreshEndDate(cell(parent,'endDate'));
       cell(parent,'title').value=cell(parent,'amount').value=cell(parent,'note').value='';
-      quickMemo(false);
+      updateCellPreview(cell(parent,'title'));
+      updateCellPreview(cell(parent,'note'));
     }
     redrawTables([entry.cat]);
     const target=quick?$('#quick'):$(`#cat-${k} .newline`);
@@ -599,7 +601,6 @@ async function sheetAction(a,v,id){
     case 'jump':jump(v);break;
     case 'area':showArea(v);break;
     case 'openMonth':activeArea='';go(v);break;
-    case 'quickNote':quickMemo($('#quickMemo').hidden);break;
     case 'add':if(activeArea)showArea();focusField(cell($('#quick'),'title'),true);break;
     case 'edit':{
       const e=findEntry(id);
@@ -641,19 +642,22 @@ function rememberInput(t){
   const area=t.closest('[data-draft]');
   if(area&&t.dataset.field){
     const k=area.dataset.draft, f=t.dataset.field;
-    draft(k)[f]=f==='paid'?t.checked:f==='day'&&k==='quick'?Number(t.value):t.value;
+    draft(k)[f]=f==='paid'?t.checked:t.value;
     if(f==='cat'&&k==='quick'){
       quickCat=t.value;
       const active=flowCats.includes(t.value);
-      area.classList.toggle('scheduled',active);
-      area.classList.toggle('inflow',isInflow(t.value));
-      $('.statepick',area).hidden=!active;
+      const line=$('.newline',area);
+      area.classList.toggle('flow',active);
+      $('.flowstate',line).hidden=!active;
+      $('[data-empty-status]',line).hidden=active;
+      $('.sign',line).hidden=!active;
       const subscription=t.value==='subscription';
-      cell(area,'day').parentElement.hidden=subscription;
+      cell(area,'day').hidden=subscription;
       const endDate=cell(area,'endDate');
       endDate.parentElement.hidden=!subscription;
       endDate.disabled=!subscription;
-      cell(area,'status').innerHTML=statusOptions(quickCat,draft(k).status);
+      $('.datehead',area).textContent=subscription?'종료일':'날짜';
+      updateScheduleRow(line,draft(k));
     }
     if(f==='cat'&&flowTableKeys.includes(k))updateScheduleRow(area,draft(k));
   }
@@ -692,7 +696,7 @@ app.addEventListener('change',async e=>{
     }catch(err){reportError(err);fillArea('goals')}
   }
   if(t.dataset.field==='day'&&t.closest('.newline')){
-    try{const n=parseDay(t.value);t.value=dayText(n);draft(t.closest('.newline').dataset.draft).day=n}
+    try{const n=parseDay(t.value);t.value=dayText(n);draft(t.closest('[data-draft]').dataset.draft).day=n}
     catch(err){tell(err.message)}
     return;
   }
@@ -730,9 +734,10 @@ app.addEventListener('keydown',async e=>{
     if(f==='endDate')refreshEndDate(t);
     return;
   }
-  if(row&&['day','amount','title'].includes(f)&&['ArrowUp','ArrowDown'].includes(e.key)){
+  const table=row?.closest('.sheet');
+  if(table&&['day','amount','title'].includes(f)&&['ArrowUp','ArrowDown'].includes(e.key)){
     e.preventDefault();
-    const lines=[...row.closest('.sheet').querySelectorAll('.line:not(.colnames)')];
+    const lines=[...table.querySelectorAll('.line:not(.colnames)')];
     const dest=lines[lines.indexOf(row)+(e.key==='ArrowUp'?-1:1)];
     if(dest)focusField(cell(dest,f));
     return;
@@ -765,7 +770,7 @@ app.addEventListener('paste',async e=>{
   try{
     if(mask)throw Error('먼저 금액 보기를 켜 주세요.');
     const k=zone.dataset.draft, cat=cell(zone,'cat')?.value||k;
-    const day=cat==='subscription'?0:k==='quick'?+cell(zone,'day').value:parseDay(cell(zone,'day').value);
+    const day=cat==='subscription'?0:parseDay(cell(zone,'day').value);
     const schedules=flowCats.includes(cat)||cat==='subscription'?parseSchedulePaste(raw,selected):null;
     const entries=schedules?missingSchedules(schedules,book):parseLedgerPaste(raw,selected,day,cat==='subscription').map(row=>
       asSchedule({...row,id:uid(),month:selected,cat,type:typeFor(cat),paid:!fixedCats.includes(cat)},cell(zone,'status')?.value));

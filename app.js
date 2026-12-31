@@ -321,10 +321,6 @@ function pickPeriod(year=+selected.slice(0,4)){
       return `<button type="button" data-act="pick" data-val="${m}" class="${m===selected?'chosen':''} ${rowsIn(m).length?'has':''}">${i+1}월</button>`;
     }).join('')}</div>`,'',null,{narrow:true});
 }
-function dayOptions(m,day){
-  return `<option value="0" ${day===0?'selected':''}>미정</option>`+
-    Array.from({length:days(m)},(_,i)=>`<option value="${i+1}" ${i+1===Math.min(days(m),day)?'selected':''}>${i+1}일</option>`).join('');
-}
 function copyFixed(cat='fixed'){
   const name=labels(cat);
   const prev=rowsIn(offset(selected,-1)).filter(e=>e.cat===cat);
