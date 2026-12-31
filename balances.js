@@ -88,16 +88,6 @@ function balanceCurtain(){
     <div id="balanceBody" hidden></div>
   </section>`;
 }
-function comparisonMarkup(){
-  const {fixed,expense}=summary();
-  const paid=sum(fixed.filter(e=>e.paid));
-  const ref=book.balances[selected]?.reference;
-  const cost=(name,n,old)=>`<div class="compare-row"><span>${name}</span><strong>${cash(n)}</strong><span>${old==null?'—':cash(old)}</span></div>`;
-  return `<div class="compare-row compare-cols"><span>지출 구분</span><span>차곡</span><span>원본 시트</span></div>
-    ${cost('총 소비지출금',sum(expense),ref?.expense)}
-    ${cost('총 고정지출금',paid,ref?.fixed)}
-    <p>차곡은 납부한 고정비만 이 표에 합산합니다.<br>원본 시트는 가져온 날의 기록입니다.</p>`;
-}
 function balanceRow(key){
   const v=book.balances[selected]?.[key]||blankBalance();
   const label=balanceNames[key],asset=key==='assets';
@@ -125,9 +115,6 @@ function drawBalances(){
   const body=$('#balanceBody');
   if(!body||body.hidden||mask||!book)return;
   body.innerHTML=`${leasePanel()}
-    <div class="balance-expenses">
-      <h3>월 지출 비교</h3><div id="comparison">${comparisonMarkup()}</div>
-    </div>
     <div class="balance-detail">
       <h3>대출과 자산
         <button type="button" class="copyold" data-act="copyBalances" ${copyCandidates().length?'':'hidden'} title="빈 항목에만 지난달 잔액과 금리 복사">${ic('Copy',13)}지난달 복사</button>

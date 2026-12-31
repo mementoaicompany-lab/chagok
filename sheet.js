@@ -359,7 +359,6 @@ function go(m=selected) {
 }
 function refreshSums() {
   $('#overview').innerHTML=overview();
-  if($('#comparison'))$('#comparison').innerHTML=comparisonMarkup();
   $('#savestate').innerHTML=startButton();
   const {rows,flows}=summary();
   $('#flowbadges').innerHTML=flowBadges(flows);
