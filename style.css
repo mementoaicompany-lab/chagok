@@ -204,6 +204,7 @@ input::placeholder,textarea::placeholder{color:#94a0a9;font-weight:420}
 :root{
   --bg:#f7f9fa;--ink:#202d34;--sub:#556470;--green:#007b60;--pad:20px;--radius:8px;--shadow:none;
   --grid:#e4e8eb;--outline:#d6dee2;--gutter:12px;--row:26px;--cell:12.5px;
+  --expense-heading:#e0eeeb;--expense-heading-ink:#294b46;
 }
 .wrap{width:calc(100% - 56px);max-width:1640px}
 header{position:sticky;top:0;z-index:8;background:white;border-color:var(--outline)}
@@ -242,14 +243,15 @@ header{position:sticky;top:0;z-index:8;background:white;border-color:var(--outli
 .quick .btn{border-radius:5px;font-size:12.5px;gap:4px;padding:0 17px}
 .quick>input:focus,.choose:focus-within,.qamount:focus-within,#budgetedit input:focus,.editline :is(input,textarea,select):focus{box-shadow:0 0 0 2px #0a9a701a;border-color:#0b9a77}
 .quick option,.line option{font-size:13px}
-.boardbar{height:39px;gap:10px}
-.boardbar h2{font-size:14px;letter-spacing:-.02em}
-.guidekeys{margin-left:auto;font-size:11.5px;color:#5e6c75;gap:3px}
+.boardbar{min-block-size:32px;justify-content:flex-end}
+.guidekeys{font-size:11.5px;color:#5e6c75;gap:3px}
 .mobilejump{display:none}
 .sheet{background:white;border-radius:6px;border:1px solid var(--outline);overflow:hidden;min-width:0}
 .sheet h2{background:#e6e9ed;color:#303d48;line-height:1.25;min-height:32px;font-size:13.5px;font-weight:690;letter-spacing:-.02em;padding:0 10px 0 0;gap:6px}
 .sheet h2>svg{color:#596775;stroke-width:2}
 .sheet h2 .categoryTotal{margin-left:auto;color:#384552;font-size:13.5px;font-weight:680;letter-spacing:-.01em;text-align:right}
+#groups .sheet.expense h2{background:var(--expense-heading);color:var(--expense-heading-ink)}
+#groups .sheet.expense h2>svg,#groups .sheet.expense .categoryTotal{color:inherit}
 .sheet.flow{--accent:#087664}
 .sheet.fixed{--accent:#b34650}
 .sheet[data-cat=subscription]{--accent:#625397}
@@ -429,8 +431,6 @@ input,button,textarea,select,.sheet,.supplement{scroll-margin-top:68px;scroll-ma
   .wrap{width:calc(100% - 24px)}
   .head{height:auto;min-height:48px;flex-wrap:wrap;padding:6px 0 5px;gap:5px 15px}
   .tools{margin-left:auto}
-  .quick,.quick.scheduled{padding:8px;gap:5px}
-  .quick .btn{padding:0 12px}
   .flowstate{padding-inline:7px}
   .flowstate svg{right:11px}
   input,button,textarea,select,.sheet,.supplement{scroll-margin-top:91px}
@@ -483,7 +483,6 @@ input,button,textarea,select,.sheet,.supplement{scroll-margin-top:68px;scroll-ma
   .flow .line>input,.flowtype,.flowmoney{border-color:#7f8c951f}
   .copyold{font-size:11px;min-height:28px}
   #flowbadges,.paidcount{font-size:11px;gap:4px}
-  .boardbar h2{font-size:13.5px}
   .sheet.fixed h2,.sheet.flow h2{padding-inline:8px}
   .moveoptions button,.step button{min-height:37px}
   .line>input:focus,.line textarea:focus,.line textarea[data-field=title]:focus,.flowmoney input:focus,.quick input:focus,.goal input:focus,.modalbody input:not([type=checkbox]),.modalbody textarea,.modalbody select,.editline :is(input,textarea,select):focus{font-size:16px}
@@ -514,8 +513,9 @@ input,button,textarea,select,.sheet,.supplement{scroll-margin-top:68px;scroll-ma
   --money:clamp(80px,20%,112px);--memo:32%;--inset:7px;--rule-strong:#d5dee1;
 }
 html{scroll-padding-block-start:57px}
+.ledger-top{display:grid;grid-template-columns:var(--pairs);align-items:start;gap:var(--gutter);margin-block-start:12px}
 #overview{
-  display:grid;max-inline-size:470px;margin-block-start:12px;
+  display:grid;
   border:1px solid var(--outline);border-radius:6px;background:white;overflow:hidden
 }
 .metric{
@@ -532,19 +532,19 @@ html{scroll-padding-block-start:57px}
 .metric:focus-visible{outline-offset:-3px}
 .priority,#groups,#balanceBody{display:grid;gap:var(--gutter);min-width:0}
 .priority,#groups{grid-template-columns:var(--pairs)}
+.quick-entry{container-type:inline-size;min-inline-size:0}
 .quick{
-  display:grid;align-items:center;gap:5px;min-inline-size:0;max-inline-size:1000px;
-  margin-block:9px 15px;font-size:12px;
-  grid-template-columns:85px minmax(106px,140px) minmax(0,1fr) 116px 46px 63px
+  display:grid;align-items:center;gap:5px;min-inline-size:0;font-size:12px;
+  grid-template-columns:81px minmax(98px,128px) minmax(0,1fr) 102px 44px 55px
 }
-.quick.scheduled{grid-template-columns:85px minmax(106px,140px) minmax(0,1fr) 116px 88px 46px 63px}
+.quick.scheduled{grid-template-columns:81px minmax(98px,128px) minmax(0,1fr) 102px 88px 44px 55px}
 .quick .btn{padding-inline:4px;white-space:nowrap}
 .quick .primary{grid-column:-2;grid-row:1}
 .quick .quick-note{grid-column:-3;grid-row:1;color:#495b67;background:#eef1f4;border-color:#d7dfe3}
 .quick .quick-note[aria-expanded=true]{background:#deeee8;color:#17584c}
 #quickMemo{grid-column:1/-1;grid-row:2}
-@media(max-width:765px){
-  .quick,.quick.scheduled{max-inline-size:none;grid-template-columns:78px minmax(0,1fr) minmax(68px,23%) 42px 52px}
+@container(max-width:600px){
+  .quick,.quick.scheduled{grid-template-columns:78px minmax(0,1fr) minmax(68px,23%) 42px 52px}
   .quick .daypick{grid-column:1;grid-row:1}
   .quick .catpick{grid-column:2/-1;grid-row:1}
   .quick.scheduled .catpick{grid-column:2/4}
@@ -554,6 +554,9 @@ html{scroll-padding-block-start:57px}
   .quick .quick-note{grid-column:4;grid-row:2}
   .quick .primary{grid-column:5;grid-row:2}
   #quickMemo{grid-row:3}
+}
+@media(max-width:850px){
+  .ledger-top{grid-template-columns:minmax(0,1fr);row-gap:8px}
 }
 .quick>input,.quick .choose,.quick .qamount{background:white}
 .priority,#groups{--across:2;align-items:stretch}
@@ -704,14 +707,11 @@ html{scroll-padding-block-start:57px}
   .fixed .copyold svg{display:none}
 }
 @media(max-width:1080px){
-  .quick .btn{padding-inline:12px}
   .sheet.flow{--cells:var(--grip) var(--day) 73px minmax(0,1fr) 100px 82px minmax(0,1fr) var(--menu)}
   .balance-line{grid-template-columns:68px 136px 78px minmax(0,1fr)}
 }
 @media(max-width:925px){
   html{scroll-padding-block-start:85px}
-  .quick,.quick.scheduled{padding:0;gap:6px}
-  .quick .btn{padding-inline:8px}
   #balanceBody{grid-template-columns:minmax(0,1fr)}
   .balance-expenses{border-inline-end:none;border-block-end:1px solid var(--rule-strong)}
   .balance-expenses p{padding:7px 9px}

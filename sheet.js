@@ -296,7 +296,7 @@ function board(){
   const layout=book.layout||defaultLayout;
   return `<div class="priority">${flowTable()}</div>
     <div class="priority">${fixedCats.map(categoryTable).join('')}</div>
-    <div class="boardbar"><h2>일반 수입 · 소비지출</h2>
+    <div class="boardbar">
       <span class="guidekeys">${ic('GripVertical',14)} 끌어서 이동 · 눌러서 분류 변경</span>
       <select aria-label="분류로 이동" class="mobilejump"><option value="">분류로 이동</option>${categoryOptions('')}</select>
     </div>
@@ -334,9 +334,13 @@ function draw(){
   closeDayMenu();
   app.innerHTML=`${header()}<main class="wrap">
     <div id="ledgerView" ${activeArea?'hidden':''}>
-      <section id="overview" aria-label="월간 합계">${overview()}</section>
-      <div id="budgetedit" hidden></div>
-      ${quickEntry()}
+      <div class="ledger-top">
+        <div>
+          <section id="overview" aria-label="월간 합계">${overview()}</section>
+          <div id="budgetedit" hidden></div>
+        </div>
+        <div class="quick-entry">${quickEntry()}</div>
+      </div>
       ${balanceCurtain()}
       <div id="board">${board()}</div>
     </div>
