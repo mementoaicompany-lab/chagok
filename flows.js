@@ -128,15 +128,18 @@ function missingSchedules(incoming,existing){
 function reviewImport(incoming,key=null,notes=[]){
   const flows=incoming.entries.filter(e=>e.type==='flow');
   const hasBalances=Object.keys(incoming.balances||{}).length;
-  if(demo||(!flows.length&&!hasBalances))return newBook(incoming,key,notes);
+  if(demo||(!flows.length&&!hasBalances&&!incoming.leases?.length))return newBook(incoming,key,notes);
+  const knownLeases=new Set(book.leases?.map(lease=>lease.id));
+  const leases=(incoming.leases||[]).filter(lease=>!knownLeases.has(lease.id));
   const extra=missingBalances(incoming,book), count=Object.keys(extra).length;
   const add=missingSchedules(flows,book);
   const skipped=flows.length-add.length;
   replaceImported=()=>newBook(incoming,key,notes);
-  const title=hasBalances?'누락된 기록 가져오기':'입출금 일정 가져오기';
-  const label=count?(add.length?'일정과 자산·대출 추가':'자산·대출만 추가'):(add.length?'입출금 일정만 추가':'닫기');
+  const title=hasBalances||incoming.leases?.length?'누락된 기록 가져오기':'입출금 일정 가져오기';
+  const label=leases.length?'누락된 기록 추가':count?(add.length?'일정과 자산·대출 추가':'자산·대출만 추가'):(add.length?'입출금 일정만 추가':'닫기');
   modal(title,`
     ${hasBalances?`<div class="review"><b>자산·대출 ${count?count+'개월 추가':'추가할 기록 없음'}</b><p>비어 있는 항목만 채우며, 잔액·금리·메모는 접힌 상태로 유지합니다.</p></div>`:''}
+    ${incoming.leases?.length?`<div class="review"><b>새 임대차 일정 ${fmt(leases.length)}건</b></div>`:''}
     <div class="review"><b>새 일정 ${fmt(add.length)}건${skipped?` · 중복 ${fmt(skipped)}건 제외`:''}</b>
     <p>${flowCats.map(k=>[labels(k),add.filter(e=>e.cat===k).length]).filter(x=>x[1]).map(([name,n])=>`${name} ${n}건`).join(' · ')||'추가할 일정이 없습니다.'}</p>
     ${add.length?`<details><summary>추가할 일정 확인</summary><ul>${add.map(e=>`<li>${e.month} · ${labels(e.cat)} · ${esc(e.title)} · ${cash(e.amount)}</li>`).join('')}</ul></details>`:''}
@@ -144,14 +147,15 @@ function reviewImport(incoming,key=null,notes=[]){
     <p class="helper">지금 쓰는 가계부의 거래, 메모, 예산과 잠금 설정은 그대로 유지됩니다. 계좌 기록을 확인한 뒤 상태를 완료로 바꾸세요.</p>
     <button type="button" class="textbtn replacefile" data-act="swapImport">가계부 전체 교체로 전환</button>`,
     label,async()=>{
-      if(!add.length&&!count)return closeDialog();
+      if(!add.length&&!count&&!leases.length)return closeDialog();
       await record(next=>{
         next.entries.push(...add);
         mergeBalances(next,extra);
+        if(leases.length)(next.leases??=[]).push(...leases);
       });
       closeDialog();
       redrawTables(['flow']);
-      announce(count?'누락된 기록을 추가했어요. 자산·대출 현황을 펼쳐 확인하세요.':`입출금 일정 ${fmt(add.length)}건을 추가했어요`);
+      announce(count||leases.length?'누락된 기록을 추가했어요. 자산·대출 현황을 펼쳐 확인하세요.':`입출금 일정 ${fmt(add.length)}건을 추가했어요`);
     });
 }
 

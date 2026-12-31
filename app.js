@@ -53,6 +53,8 @@ function checked(book) {
   if(!book||book.version!==1||!Array.isArray(book.entries)||!book.budgets||typeof book.budgets!=='object'||Array.isArray(book.budgets)||!Array.isArray(book.goals)) bad();
   const out=emptyBook(), ids=new Set();
   out.balances=checkBalances(book.balances,bad);
+  const leases=checkLeases(book.leases,bad);
+  if(leases.length)out.leases=leases;
   for(const v of book.entries){
     if(!v) bad();
     const {id,month,day,type,cat,title,amount,note,paid}=v;
@@ -164,9 +166,9 @@ function summary(m=selected) {
   const rows=rowsIn(m);
   const fixed=rows.filter(e=>e.cat==='fixed').sort((a,b)=>(a.day||32)-(b.day||32));
   const expense=rows.filter(e=>e.type==='expense');
-  const incomeRows=rows.filter(e=>e.type==='income');
+  const income=sum(rows.filter(e=>e.type==='income'));
   const total=sum(fixed)+sum(expense);
-  return {rows,fixed,expense,incomeRows,income:sum(incomeRows),total,flows:flowSummary(rows),budget:book.budgets[m]||0};
+  return {rows,fixed,expense,income,total,flows:flowSummary(rows),budget:book.budgets[m]||0};
 }
 const cash = n=>n===null?'미정':mask?'•••••원':won(n);
 const brand = () => `<button class="brand" data-act="page" data-val="month" aria-label="차곡 첫 화면"><img src="./mark.svg" alt="" width="33" height="33">차곡</button>`;
@@ -358,7 +360,7 @@ function settings(start=false){
   modal(start?'내 가계부 시작하기':'설정 및 백업',`
     <p class="helper">${demo?'지금 보고 있는 금액은 모두 예시입니다. 내 가계부를 시작하면 예시는 사라집니다.':'이 브라우저에만 저장됩니다. 사이트 데이터를 지우거나 기기를 바꾸기 전에 파일로 백업해 주세요.'}</p>
     ${startMonth?`<p class="helper">${pretty(startMonth)}부터 쓰는 가계부입니다. 같은 북마크로 열면 저장한 기록이 유지됩니다.</p>`:''}
-    ${demo&&(book.layout||Object.keys(book.balances).length||personalDraft().entries.length+personalDraft().goals.length)?rowButton('keep','Check','직접 입력한 기록으로 시작','직접 쓴 거래, 자산·대출, 목표와 표 순서를 저장'):''}
+    ${demo&&(book.layout||book.leases?.length||Object.keys(book.balances).length||personalDraft().entries.length+personalDraft().goals.length)?rowButton('keep','Check','직접 입력한 기록으로 시작','직접 쓴 거래, 자산·대출, 임대차, 목표와 표 순서를 저장'):''}
     ${demo?rowButton('new','BookOpen','빈 가계부로 시작','오늘부터 직접 기록하기'):''}
     ${rowButton('import','FolderOpen',demo?'기존 가계부 가져오기':'백업 파일 가져오기','차곡 JSON 파일을 선택하거나 화면 위에 끌어 놓으세요')}
     ${demo?'':rowButton('backup','Download','전체 백업 저장',keyBundle?'잠긴 JSON 파일로 다운로드':'자산·대출을 포함한 모든 기록을 암호화 없이 저장')}
@@ -415,15 +417,16 @@ function savePreview(){
 }
 function newBook(next=emptyBook(),importedKey=null,notes=[],first=false) {
   const statementMonths=Object.keys(next.balances||{});
-  const importing=next.entries.length||next.goals.length||Object.keys(next.budgets).length||statementMonths.length;
+  const leases=next.leases?.length||0;
+  const importing=next.entries.length||next.goals.length||Object.keys(next.budgets).length||statementMonths.length||leases;
   const months=[...new Set([...next.entries.map(e=>e.month),...statementMonths])].sort();
   const targetMonth=months.includes(homeMonth())?homeMonth():months.at(-1)||homeMonth();
   previewFile=demo&&!first&&importing&&!importedKey&&!hasDrafts()&&!undoStack.length?{data:next,month:targetMonth}:null;
   modal(importing&&!first?'가계부 가져오기':'내 가계부 시작',`
-    ${importing?`<div class="review"><b>거래 ${fmt(next.entries.length)}건 · 목표 ${fmt(next.goals.length)}개${statementMonths.length?` · 자산·대출 ${statementMonths.length}개월`:''}</b>${months.length?`<p>${pretty(months[0])} ~ ${pretty(months.at(-1))} 중 ${months.length}개월</p>`:''}
+    ${importing?`<div class="review"><b>거래 ${fmt(next.entries.length)}건 · 목표 ${fmt(next.goals.length)}개${statementMonths.length?` · 자산·대출 ${statementMonths.length}개월`:''}${leases?` · 임대차 ${fmt(leases)}건`:''}</b>${months.length?`<p>${pretty(months[0])} ~ ${pretty(months.at(-1))} 중 ${months.length}개월</p>`:''}
       ${notes.length?`<details><summary>옮긴 내역과 제외 항목 확인</summary><ul>${notes.map(t=>`<li>${esc(t)}</li>`).join('')}</ul></details>`:''}</div>`:''}
     ${previewFile?rowButton('preview','Eye','저장 전 미리보기','개인용 파일을 이 탭에서만 열기'):''}
-    ${!demo?`<p class="warn">이 브라우저의 거래, 목표, 예산, 자산·대출 기록이 모두 교체됩니다. <button class="textbtn" type="button" data-act="backup">기존 기록 백업</button></p>
+    ${!demo?`<p class="warn">이 브라우저의 거래, 목표, 예산, 자산·대출 및 임대차 기록이 모두 교체됩니다. <button class="textbtn" type="button" data-act="backup">기존 기록 백업</button></p>
     <label class="check"><input required type="checkbox">기존 기록을 교체합니다.</label>`:'<p class="helper">예시 내역은 들어가지 않아요. 이 브라우저에만 저장되므로 정기적으로 백업해 주세요.</p>'}
     ${importedKey?'<p>백업 파일의 비밀번호로 잠금이 유지됩니다.</p>':passwordFields()}`,
     importing&&!first?'가져오기':'시작하기',async f=>{
@@ -524,6 +527,8 @@ async function action(a,v,id){
     case 'mask':foldBalances();mask=!mask;closeDialog();draw();break;
     case 'balances':toggleBalances();break;
     case 'copyBalances':await copyBalances();break;
+    case 'lease':editLease(id);break;
+    case 'deleteLease':deleteLease(id);break;
     case 'filter':filter=v;showCount=60;refreshList();break;
     case 'clearfilter':resetFilter();refreshList();break;
     case 'more':showCount+=60;$('#results').innerHTML=results();break;

@@ -82,7 +82,7 @@ function parseBalance(text,piece){
 function balanceCurtain(){
   return `<section class="balances" aria-label="자산 및 대출 잔액">
     <button id="balanceToggle" class="balance-toggle" type="button" aria-controls="balanceBody" aria-expanded="false" data-act="balances">
-      ${ic('Landmark',15)}<b>자산·대출 현황</b><span class="balance-hint">잔액 · 금리 · 메모</span>
+      ${ic('Landmark',15)}<b>자산·대출 현황</b><span class="balance-hint">잔액 · 금리 · 임대차</span>
       <span class="balance-action">펼치기</span>${ic('ChevronDown',15)}
     </button>
     <div id="balanceBody" hidden></div>
@@ -124,7 +124,8 @@ function copyCandidates(){
 function drawBalances(){
   const body=$('#balanceBody');
   if(!body||body.hidden||mask||!book)return;
-  body.innerHTML=`<div class="balance-expenses">
+  body.innerHTML=`${leasePanel()}
+    <div class="balance-expenses">
       <h3>월 지출 비교</h3><div id="comparison">${comparisonMarkup()}</div>
     </div>
     <div class="balance-detail">

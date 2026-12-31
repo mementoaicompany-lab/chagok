@@ -23,6 +23,7 @@ function personalDraft(){
   if(!book)return next;
   if(book.layout)next.layout=book.layout.slice();
   next.balances=structuredClone(book.balances);
+  if(book.leases)next.leases=structuredClone(book.leases);
   next.entries=book.entries.filter(e=>!e.id.startsWith('demo-'));
   next.goals=book.goals.filter(e=>!e.id.startsWith('demo-'));
   const original=demoBook(today);
@@ -69,7 +70,7 @@ function startButton(){
     <button data-act="savePreview" class="startbtn">이 브라우저에 저장</button>`;
   if(!demo)return `<span class="saved">${ic('CheckCheck',16)}자동 저장</span>`;
   const ready=personalDraft();
-  const hasNew=ready.layout||Object.keys(ready.balances).length||ready.entries.length+ready.goals.length+Object.keys(ready.budgets).length;
+  const hasNew=ready.layout||ready.leases?.length||Object.keys(ready.balances).length||ready.entries.length+ready.goals.length+Object.keys(ready.budgets).length;
   return `<button data-act="start" class="example" title="새로고침하면 예시 변경 사항이 사라집니다"><i></i>예시 모드 ${ic('ChevronDown',13)}</button>
     <button data-act="${hasNew?'keep':'start'}" class="startbtn">${hasNew?'입력한 기록 저장':'내 가계부 시작'}</button>`;
 }
@@ -92,22 +93,17 @@ function header(){
   </div></header>`;
 }
 function overview(){
-  const {fixed,expense,income,incomeRows,total,budget}=summary();
-  function part(key,label,amount,rows){
+  const {fixed,expense,total,budget}=summary();
+  function part(label,rows){
     const unknown=rows.filter(e=>e.amount===null).length;
-    return `<button class="metric ${key}" data-act="jump" data-val="${key}"><span>${label}</span><strong>${cash(amount)}</strong>${unknown?`<small>금액 미정 ${unknown}건</small>`:''}</button>`;
+    return `<div class="metric"><span>${label}</span><small>${unknown?`금액 미정 ${unknown}건`:''}</small><strong>${cash(sum(rows))}</strong></div>`;
   }
-  const budgetNote=budget?`${total>budget?'예산 초과':'남은 예산'} ${cash(Math.abs(budget-total))}`:'고정지출 + 소비지출';
-  return `<div class="metricpair">
-    ${part('income','일반 수입',income,incomeRows)}
-    ${part('expense','소비지출',sum(expense),expense)}
-  </div>
-  <div class="metricpair">
-    ${part('fixed','고정지출',sum(fixed),fixed)}
+  const budgetNote=budget?`${total>budget?'예산 초과':'남은 예산'} ${cash(Math.abs(budget-total))}`:'';
+  return `${part('소비지출',expense)}
+    ${part('고정지출',fixed)}
     <button class="metric budget ${budget&&total>budget?'excess':''}" data-act="budget" title="생활비 예산 설정">
-      <span>생활비 합계 ${ic('Pencil',12)}</span><strong>${cash(total)}</strong><small>${budgetNote}</small>
-    </button>
-  </div>`;
+      <span>생활비 합계 ${ic('Pencil',12)}</span><small>${budgetNote}</small><strong>${cash(total)}</strong>
+    </button>`;
 }
 function quickEntry(){
   const d=draft('quick'),flow=flowCats.includes(d.cat),subscription=d.cat==='subscription';
@@ -298,7 +294,8 @@ function categoryTable(k){
 }
 function board(){
   const layout=book.layout||defaultLayout;
-  return `<div class="priority">${flowTable()}${fixedCats.map(categoryTable).join('')}</div>
+  return `<div class="priority">${flowTable()}</div>
+    <div class="priority">${fixedCats.map(categoryTable).join('')}</div>
     <div class="boardbar"><h2>일반 수입 · 소비지출</h2>
       <span class="guidekeys">${ic('GripVertical',14)} 끌어서 이동 · 눌러서 분류 변경</span>
       <select aria-label="분류로 이동" class="mobilejump"><option value="">분류로 이동</option>${categoryOptions('')}</select>
@@ -339,8 +336,8 @@ function draw(){
     <div id="ledgerView" ${activeArea?'hidden':''}>
       <section id="overview" aria-label="월간 합계">${overview()}</section>
       <div id="budgetedit" hidden></div>
-      ${balanceCurtain()}
       ${quickEntry()}
+      ${balanceCurtain()}
       <div id="board">${board()}</div>
     </div>
     ${activeArea?supplement(activeArea):''}
@@ -830,10 +827,8 @@ function placeTables(){
   for(const grid of document.querySelectorAll('.priority,#groups')){
     const across=Number(getComputedStyle(grid).getPropertyValue('--across'))||1;
     const tables=[...grid.children];
-    for(let i=0;i<tables.length;){
-      // The schedule takes a full row. Fixed bills and subscriptions share the next row.
-      const columns=tables[i].id==='cat-flow'?1:across;
-      const band=tables.slice(i,i+columns).map(table=>{
+    for(let i=0;i<tables.length;i+=across){
+      const band=tables.slice(i,i+across).map(table=>{
         const open=$('.filled',table),done=$('.settled',table);
         return {table,open,done,n:open.querySelectorAll('.record').length,
           paid:done?.querySelectorAll('.record').length||0};
@@ -844,7 +839,6 @@ function placeTables(){
         fillTracks(table,open,max-n,false);
         if(done)fillTracks(table,done,paidMax-paid,true);
       }
-      i+=columns;
     }
   }
 }
