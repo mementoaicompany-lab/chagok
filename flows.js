@@ -86,8 +86,7 @@ function flowTable(){
         ${copy?`<button class="copyold" data-act="copyFlow" title="지난달 월세와 대출 불러오기">${ic('Copy',13)}지난달 불러오기</button>`:''}
       </span></h2>
     <div class="line colnames"><span></span><span>날짜</span><span>구분</span><span class="texthead schedulehead"><b>건물명 ·&nbsp;</b>항목</span><span class="moneyhead">금액</span><span>상태</span><span class="texthead">메모</span><span></span></div>
-    ${filledRows(rows,flowRow)}
-    ${flowRow()}
+    ${priorityRows('flow',rows,flowRow)}
   </section>`;
 }
 function copyFlow(){

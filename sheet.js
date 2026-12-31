@@ -131,8 +131,81 @@ function dayText(day){
   return day?String(day).replace(/일$/,'')+'일':'미정';
 }
 function dayInput(d,name){
-  return `<input data-field="day" aria-label="${esc(name)} 날짜" inputmode="numeric" enterkeyhint="next" maxlength="4" value="${esc(d.day===''?'':dayText(d.day))}" placeholder="일" title="날짜를 모르면 비워 두세요">`;
+  return `<input data-field="day" aria-label="${esc(name)} 날짜" inputmode="numeric" enterkeyhint="next" maxlength="4" value="${esc(d.day===''?'':dayText(d.day))}" placeholder="미정" aria-haspopup="dialog" aria-expanded="false" title="날짜 또는 미정 선택 · 직접 입력 가능">`;
 }
+// Keep direct keyboard input and multi-row paste on the original date cell.
+let dateCell=null;
+function closeDayMenu(){
+  $('#dayMenu')?.remove();
+  dateCell?.setAttribute('aria-expanded','false');
+  dateCell?.removeAttribute('aria-controls');
+  dateCell=null;
+}
+function openDayMenu(t,keyboard=false){
+  closeDayMenu();
+  dateCell=t;
+  const popup=document.createElement('div');
+  popup.id='dayMenu';
+  popup.setAttribute('role','dialog');
+  popup.setAttribute('aria-label',pretty(selected)+' 날짜 선택');
+  t.setAttribute('aria-controls',popup.id);
+  t.setAttribute('aria-expanded','true');
+  const first=new Date(+selected.slice(0,4),+selected.slice(5)-1,1).getDay();
+  const day=Number(t.value.replace(/일|미정/g,''));
+  const option=n=>`<button type="button" data-day="${n}" aria-label="${dayText(n)}" aria-pressed="${day===n}" ${n===1?'style="grid-column:'+(first+1)+'"':''}>${n||'미정'}</button>`;
+  popup.innerHTML=`<div><b>${pretty(selected)}</b>${option(0)}</div>
+    ${[...'일월화수목금토'].map(s=>'<span>'+s+'</span>').join('')}
+    ${Array.from({length:days(selected)},(_,i)=>option(i+1)).join('')}`;
+  document.body.append(popup);
+  const r=t.getBoundingClientRect(), height=popup.offsetHeight;
+  popup.style.left=Math.max(6,Math.min(r.left-6,innerWidth-popup.offsetWidth-8))+'px';
+  popup.style.top=Math.max(6,Math.min(innerHeight-height-6,
+    r.bottom+height+6>innerHeight&&r.top>=height+6?r.top-height-4:r.bottom+4))+'px';
+  popup.addEventListener('mousedown',e=>e.preventDefault());
+  popup.addEventListener('click',e=>{
+    const b=e.target.closest('[data-day]');
+    if(!b||!t.isConnected)return;
+    const day=Number(b.dataset.day);
+    closeDayMenu();
+    t.value=dayText(day);
+    t.dispatchEvent(new Event('change',{bubbles:true}));
+    t.blur();
+    if(keyboard)focusField(cell(t.closest('.line'),'title'));
+  });
+  if(keyboard)($('[aria-pressed=true]',popup)||$('button',popup)).focus({preventScroll:true});
+}
+app.addEventListener('pointerdown',e=>{
+  // On touch screens the month grid takes the place of the software keyboard.
+  if(e.target.matches('.line input[data-field=day]'))e.target.inputMode=e.pointerType==='touch'?'none':'numeric';
+});
+app.addEventListener('click',e=>{
+  if(e.target.matches('.line input[data-field=day]'))openDayMenu(e.target);
+});
+app.addEventListener('input',e=>{if(e.target===dateCell)closeDayMenu()});
+function dismissDayMenu(e){
+  if(dateCell&&e.target!==dateCell&&!e.target.closest?.('#dayMenu'))closeDayMenu();
+}
+document.addEventListener('pointerdown',dismissDayMenu,true);
+document.addEventListener('focusin',dismissDayMenu,true);
+document.addEventListener('keydown',e=>{
+  if(e.altKey&&e.key==='ArrowDown'&&e.target.matches?.('.line input[data-field=day]')){
+    e.preventDefault();e.stopPropagation();openDayMenu(e.target,true);
+  }else if(dateCell&&e.key==='Escape'){
+    e.preventDefault();e.stopPropagation();
+    const t=dateCell;closeDayMenu();t.focus({preventScroll:true});
+  }else if(dateCell&&e.key==='Tab'&&e.target.closest?.('#dayMenu')){
+    e.preventDefault();
+    const t=dateCell;closeDayMenu();focusField(e.shiftKey?t:cell(t.closest('.line'),'title'));
+  }else if(dateCell&&e.target.closest?.('#dayMenu')&&e.key.startsWith('Arrow')){
+    e.preventDefault();
+    const step={ArrowRight:1,ArrowLeft:-1,ArrowUp:-7,ArrowDown:7}[e.key];
+    const n=Math.min(days(selected),Math.max(0,Number(e.target.dataset.day)+step));
+    $('#dayMenu [data-day="'+n+'"]').focus({preventScroll:true});
+  }
+},true);
+window.addEventListener('resize',closeDayMenu);
+window.addEventListener('scroll',closeDayMenu,{passive:true});
+window.addEventListener('blur',closeDayMenu);
 function titleInput(d,name,placeholder='항목 추가'){
   return `<div class="writing titlecell"><textarea rows="1" data-field="title" aria-label="${esc(name)} 항목" title="${esc(d.title)}" placeholder="${placeholder}" maxlength="180" enterkeyhint="next" autocomplete="off" spellcheck="false">${esc(d.title)}</textarea></div>`;
 }
@@ -189,8 +262,7 @@ function categoryTable(k){
       <span class="categoryTotal">${cash(sum(rows))}</span>
     </h2>
     <div class="line colnames"><span></span><span>날짜</span>${fixed?'<span>납부</span>':''}<span class="texthead">항목</span><span class="moneyhead">금액</span><span class="texthead">메모</span><span></span></div>
-    ${filledRows(rows,e=>entryRow(k,e))}
-    ${entryRow(k)}
+    ${fixed?priorityRows(k,rows,e=>entryRow(k,e)):filledRows(rows,e=>entryRow(k,e))+entryRow(k)}
   </section>`;
 }
 function board(){
@@ -226,6 +298,7 @@ function fillArea(k) {
 }
 function refreshList(){fillArea('list')}
 function draw(){
+  closeDayMenu();
   app.innerHTML=`${header()}<main class="wrap">
     <section id="overview" aria-label="월간 합계">${overview()}</section>
     <div id="budgetedit" hidden></div>
@@ -266,6 +339,7 @@ function refreshSums() {
   fillArea('report');
 }
 function redrawTables(ks=orderKeys){
+  closeDayMenu();
   if(ks===orderKeys)$('#board').innerHTML=board();
   else for(const k of new Set(ks.map(tableKey)))$(`#cat-${k}`).outerHTML=categoryTable(k);
   placeTables();
@@ -301,7 +375,7 @@ function showArea(k){
 
 function parseDay(raw,m=selected) {
   const str=String(raw).trim();
-  if(!str||str==='미정')return 0;
+  if(!str||str==='미정'||str==='0')return 0;
   const n=Number(/^(\d{1,2})\s*일?$/.exec(str)?.[1]);
   if(!within(n,1,days(m)))throw Error(`날짜는 1일부터 ${days(m)}일까지 입력하거나 비워 두세요.`);
   return n;
@@ -388,6 +462,7 @@ async function changeCell(t,row){
         if(f==='cat')convertEntry(item,value);
         else Object.assign(item,asSchedule(item,value));
       });
+      if(e.paid!==findEntry(id).paid)return refreshPaymentRow(id,t);
       updateScheduleRow(row,findEntry(id));
       refreshRowLabels(row,findEntry(id));
       refreshSums();return;
@@ -402,6 +477,7 @@ async function changeCell(t,row){
     if(f==='paid')val=t.checked;
     if(e[f]!==val){
       await record(next=>{findEntry(id,next)[f]=val});
+      if(f==='paid')return refreshPaymentRow(id,t);
       refreshSums();
     }
   }catch(err){reportError(err);val=e[f]}
@@ -456,7 +532,7 @@ async function goalAdd(group){
 }
 async function sheetAction(a,v,id){
   switch(a){
-    case 'move':case 'swap':case 'moveTo':case 'swapTo':case 'step':case 'dateOrder':case 'moveClose':
+    case 'settle':case 'move':case 'swap':case 'moveTo':case 'swapTo':case 'step':case 'dateOrder':case 'moveClose':
       await moveAction(a,v,id);break;
     case 'top':case 'page':window.scrollTo(0,0);break;
     case 'jump':jump(v);break;
@@ -566,6 +642,7 @@ app.addEventListener('focusout',e=>{
     if(row&&findEntry(row.dataset.entry)?.[t.dataset.field]!==t.value)commitOnce(t,()=>changeCell(t,row));
   }
   if(t.dataset.field==='day'&&t.closest('.line')){
+    t.inputMode='numeric';
     try{t.value=dayText(parseDay(t.value))}catch{}
   }
 });
@@ -606,7 +683,7 @@ app.addEventListener('keydown',async e=>{
     if(to&&!to.disabled)focusField(to);
     else{
       const lines=[...row.closest('.sheet').querySelectorAll('.line:not(.colnames)')];
-      focusField(cell(lines[lines.indexOf(row)+1],'title'));
+      focusField(cell(lines[lines.indexOf(row)+1]||$('.newline',row.closest('.sheet')),'title'));
     }
   }
 });
@@ -648,32 +725,55 @@ window.addEventListener('resize',()=>{
 });
 document.fonts?.ready.then(()=>{fitMemos(app);placeTables()});
 
-function filledRows(rows,render){
-  return `<div class="filled">${rows.map(e=>`<div class="record">${render(e)}</div>`).join('')}</div>`;
+function filledRows(rows,render,extra=''){
+  return `<div class="filled ${extra}">${rows.map(e=>`<div class="record">${render(e)}</div>`).join('')}</div>`;
 }
-// Headers, records and the add row share the same grid tracks in each band.
-// Subgrid handles long text without forcing a fixed row height.
+function priorityRows(key,rows,render){
+  const done=rows.filter(e=>e.paid);
+  return `${filledRows(rows.filter(e=>!e.paid),render)}
+    ${render()}
+    <div class="done-band" role="group" aria-label="${labels(key)} 완료">
+      ${ic('CircleCheck',15)}<b>완료</b><span>${done.length}건</span>
+      <span class="done-hint">${ic('GripVertical',13)}여기로 끌어 놓기</span>
+    </div>
+    ${filledRows(done,render,'settled')}`;
+}
+function refreshPaymentRow(id,control){
+  const item=findEntry(id);
+  const restore=control===document.activeElement;
+  redrawTables([item.cat]);
+  const row=$(`[data-entry="${id}"]`);
+  if(restore&&row)cell(row,control.dataset.field)?.focus({preventScroll:true});
+  if(row&&restore)row.scrollIntoView({block:'nearest'});
+}
+// Start each band's input and completion lines at the same height. Completed
+// records keep their own aligned tracks, even when notes span several lines.
+function fillTracks(table,filled,gap,done){
+  const previous=[...filled.querySelectorAll('.blanktrack')];
+  if(previous.length===gap)return;
+  previous.forEach(node=>node.remove());
+  if(!gap)return;
+  const cells=$('.colnames',table).childElementCount;
+  const action=done?'':`data-act="jump" data-val="${table.dataset.cat}"`;
+  const line=`<div class="blanktrack" aria-hidden="true" ${action}>${'<span></span>'.repeat(cells)}</div>`;
+  filled.insertAdjacentHTML('beforeend',line.repeat(gap));
+}
 function placeTables(){
   for(const grid of document.querySelectorAll('.priority,#groups')){
     const across=Number(getComputedStyle(grid).getPropertyValue('--across'))||1;
     const tables=[...grid.children];
     for(let i=0;i<tables.length;i+=across){
-      const band=tables.slice(i,i+across);
-      const sizes=band.map(table=>table.querySelectorAll('.record').length);
-      const max=Math.max(...sizes);
-      band.forEach((table,j)=>{
-        table.style.setProperty('--depth',max+3);
-        const filled=$('.filled',table);
-        const gap=max-sizes[j];
-        const previous=[...filled.querySelectorAll('.blanktrack')];
-        if(previous.length===gap)return;
-        previous.forEach(node=>node.remove());
-        if(gap){
-          const template=$('.colnames',table);
-          const line=`<div class="blanktrack" aria-hidden="true" data-act="jump" data-val="${table.dataset.cat}">${'<span></span>'.repeat(template.childElementCount)}</div>`;
-          filled.insertAdjacentHTML('beforeend',line.repeat(gap));
-        }
+      const band=tables.slice(i,i+across).map(table=>{
+        const open=$('.filled',table),done=$('.settled',table);
+        return {table,open,done,n:open.querySelectorAll('.record').length,
+          paid:done?.querySelectorAll('.record').length||0};
       });
+      const max=Math.max(...band.map(b=>b.n)), paidMax=Math.max(...band.map(b=>b.paid));
+      for(const {table,open,done,n,paid} of band){
+        table.style.setProperty('--depth',max+3+(done?1+paidMax:0));
+        fillTracks(table,open,max-n,false);
+        if(done)fillTracks(table,done,paidMax-paid,true);
+      }
     }
   }
 }

@@ -257,7 +257,7 @@ function results(){
   const spent=sum(rows.filter(e=>['fixed','expense'].includes(e.type)));
   const flows=flowSummary(rows);
   return `<div class="resultinfo"><span>총 ${fmt(rows.length)}건</span><span>일반 수입 <b>${cash(income)}</b></span><span>생활비 <b>${cash(spent)}</b></span>${flows.rows.length?`<span>월세 − 대출 (완료) <b>${cash(flows.net)}</b></span>`:''}</div>
-  ${rows.slice(0,showCount).map(e=>`<button class="tx" data-act="edit" data-id="${e.id}">
+  ${rows.slice(0,showCount).map(e=>`<button class="tx ${canSettle(e)&&e.paid?'settled-tx':''}" data-act="edit" data-id="${e.id}">
     <span class="txdate">${allMonths?e.month.slice(0,4)+'년 ':''}${dayName(e)}</span>
     <span class="catname">${tile(e.cat)}${cats[e.cat][0]}</span>
     <span class="txname">${esc(e.title)}${e.note?`<small>${esc(e.note)}</small>`:''}</span>
@@ -310,7 +310,7 @@ function pickPeriod(year=+selected.slice(0,4)){
     }).join('')}</div>`,'',null,{narrow:true});
 }
 function dayOptions(m,day){
-  return `<option value="0" ${day===0?'selected':''}>날짜 미정</option>`+
+  return `<option value="0" ${day===0?'selected':''}>미정</option>`+
     Array.from({length:days(m)},(_,i)=>`<option value="${i+1}" ${i+1===Math.min(days(m),day)?'selected':''}>${i+1}일</option>`).join('');
 }
 function copyFixed(){
