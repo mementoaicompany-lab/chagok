@@ -5,7 +5,7 @@ const defaultLayout=['home','coffee','dining','income','food','transport','hobby
 const categoryKeys=[...fixedCats,...defaultLayout];
 const orderKeys=[...flowTableKeys,...categoryKeys];
 const tableKey=cat=>flowTableKeys.find(key=>flowGroups[key].cats.includes(cat))||cat;
-const drafts=new Map(), detailDrafts=new Map(), undoStack=[];
+const drafts=new Map(), detailDrafts=new Map(), pendingReview=new Set(), undoStack=[];
 let activeArea='';
 let writes=Promise.resolve(), outstanding=0, exportScope='month', quickCat='dining';
 const typeFor=k=>flowCats.includes(k)?'flow':fixedCats.includes(k)?'fixed':k==='income'?'income':'expense';
@@ -13,7 +13,7 @@ const defaultDay=()=>selected===current?today.getDate():1;
 const draftKey=k=>`${selected}/${k}`;
 function draft(k){
   const key=draftKey(k);
-  if(!drafts.has(key))drafts.set(key,{day:defaultDay(),endDate:null,title:'',amount:'',note:'',paid:false,status:'planned',cat:k==='quick'?quickCat:flowGroups[k]?.cats[0]||k});
+  if(!drafts.has(key))drafts.set(key,{day:defaultDay(),endDate:null,title:'',amount:'',note:'',status:'planned',cat:k==='quick'?quickCat:flowGroups[k]?.cats[0]||k});
   return drafts.get(key);
 }
 function hasDrafts(){
@@ -32,7 +32,7 @@ function personalDraft(){
   return next;
 }
 function clearSession(){
-  stopMoving();drafts.clear(); detailDrafts.clear(); undoStack.length=0; activeArea=''; quickCat='dining';
+  stopMoving();drafts.clear();detailDrafts.clear();pendingReview.clear();undoStack.length=0;activeArea='';quickCat='dining';
   clearTimeout(toastTimer);
   const toast=$('#toast');
   toast.classList.remove('show');toast.textContent='';
@@ -124,10 +124,6 @@ function quickEntry(){
       <button type="submit" class="iconbtn" aria-label="빠른 입력 추가" title="빠른 입력 추가">${ic('Plus',16)}</button>
     </div>
   </form>`;
-}
-function rowCheck(key,d,adding){
-  if(!fixedCats.includes(key))return '';
-  return `<label class="paidcell"><input type="checkbox" data-field="paid" aria-label="${adding?'새 '+labels(key):esc(d.title)} 납부" ${d.paid?'checked':''}><i>${ic('Check',13)}</i></label>`;
 }
 function dayText(day){
   return day?String(day).replace(/일$/,'')+'일':'미정';
@@ -254,10 +250,10 @@ function entryRow(k,e){
   const d=e||draft(k);
   const name=entryName(k,e);
   const attr=e?`data-entry="${e.id}"`:`data-draft="${k}"`;
-  return `<div class="line ${e?'':'newline'} ${e?.highlight?'marked':''} ${e&&amountText(e.amount).length>9?'wideamount':''}" ${attr}>
+  const payment=e&&fixedCats.includes(k)?(e.paid?'paid-row':'pending-row'):'';
+  return `<div class="line ${e?'':'newline'} ${payment} ${e?.highlight?'marked':''} ${e&&amountText(e.amount).length>9?'wideamount':''}" ${attr}>
     ${rowHandle(e)}
     ${k==='subscription'?endDateInput(d,name):dayInput(d,name)}
-    ${rowCheck(k,d,!e)}
     ${titleInput(d,name)}
     ${amountInput(d,name)}
     ${noteInput(d,name)}
@@ -277,26 +273,33 @@ function detailRow(e) {
     <button class="btn small primary" data-act="saveDetail" data-id="${e.id}">저장</button></div>
   </div>`;
 }
-const paidCount=rows=>rows.length?`납부 ${rows.filter(e=>e.paid).length}/${rows.length}건`:'';
+const paidCount=rows=>rows.length?`완료 ${rows.filter(e=>e.paid).length}건`:'';
+function shownRows(key,rows=orderedRows(key)){
+  return fixedCats.includes(key)&&!pendingReview.has(draftKey(key))?rows.filter(e=>e.paid):rows;
+}
 function categoryTable(k){
   if(flowTableKeys.includes(k))return flowTable(k);
   const rows=orderedRows(k), fixed=fixedCats.includes(k);
+  const visible=shownRows(k,rows);
   const canCopy=fixed&&rowsIn(offset(selected,-1)).some(e=>e.cat===k);
+  const unpaid=fixed?rows.filter(e=>!e.paid).length:0;
+  const showUnpaid=pendingReview.has(draftKey(k));
   return `<section class="sheet ${typeFor(k)}" data-cat="${k}" id="cat-${k}" aria-label="${labels(k)} 내역">
     <h2>${fixed?'':sectionHandle(k)}${ic(cats[k][1],15)}<span class="sheet-name">${labels(k)}</span>
-      ${orderButton(k,rows)}
+      ${orderButton(k,visible)}
       ${fixed?`<span class="paidcount">${paidCount(rows)}</span>
+        ${unpaid?`<button type="button" class="copyold pending-toggle" data-act="showPending" data-val="${k}" aria-expanded="${showUnpaid}">미완료 ${unpaid}건 ${showUnpaid?'숨기기':'보기'}</button>`:''}
         ${canCopy?`<button class="copyold" data-act="copy" data-val="${k}" title="지난달 ${labels(k)} 불러오기">${ic('Copy',13)}지난달</button>`:''}`:''}
-      <span class="categoryTotal">${cash(sum(rows))}</span>
+      ${k==='subscription'?'':`<span class="categoryTotal">${cash(sum(rows))}</span>`}
     </h2>
-    <div class="line colnames"><span></span><span>${k==='subscription'?'종료일':'날짜'}</span>${fixed?'<span>납부</span>':''}<span class="texthead">항목</span><span class="moneyhead">금액</span><span class="texthead">메모</span><span></span></div>
-    ${fixed?priorityRows(k,rows,e=>entryRow(k,e)):filledRows(rows,e=>entryRow(k,e))+entryRow(k)}
+    <div class="line colnames"><span></span><span>${k==='subscription'?'종료일':'날짜'}</span><span class="texthead">항목</span><span class="moneyhead">금액</span><span class="texthead">메모</span><span></span></div>
+    ${filledRows(visible,e=>entryRow(k,e))}${entryRow(k)}
   </section>`;
 }
 function board(){
   const layout=book.layout||defaultLayout;
   return `<div class="priority schedule-grid">${flowTableKeys.map(flowTable).join('')}</div>
-    <div class="priority">${fixedCats.map(categoryTable).join('')}</div>
+    <div class="priority completed-grid">${fixedCats.map(categoryTable).join('')}</div>
     <div class="boardbar">
       <span class="guidekeys">${ic('GripVertical',14)} 끌어서 이동 · 눌러서 분류 변경</span>
       <select aria-label="분류로 이동" class="mobilejump"><option value="">분류로 이동</option>${categoryOptions('')}</select>
@@ -369,7 +372,7 @@ function refreshSums() {
   for(const k of categoryKeys){
     const entries=rows.filter(e=>e.cat===k);
     const table=$('#cat-'+k);
-    $('.categoryTotal',table).textContent=cash(sum(entries));
+    if(k!=='subscription')$('.categoryTotal',table).textContent=cash(sum(entries));
     if(fixedCats.includes(k))$('.paidcount',table).textContent=paidCount(entries);
   }
   if(!$('#area-list')?.contains(document.activeElement))refreshList();
@@ -435,8 +438,7 @@ function readEntry(parent){
   }catch(e){focusField(date);throw e}
   try{amount=parseEntryAmount(cell(parent,'amount').value)}
   catch(e){focusField(cell(parent,'amount'));throw e}
-  const entry={id:uid(),cat,type,month:selected,day,title,amount,note:cell(parent,'note')?.value.trim()||'',
-    paid:type!=='fixed'||!!cell(parent,'paid')?.checked};
+  const entry={id:uid(),cat,type,month:selected,day,title,amount,note:cell(parent,'note')?.value.trim()||'',paid:true};
   if(cat==='subscription')entry.endDate=endDate;
   return asSchedule(entry,cell(parent,'status')?.value);
 }
@@ -452,7 +454,7 @@ async function insert(parent){
   try{
     await record(next=>next.entries.push(entry));
     const d=draft(k);
-    Object.assign(d,{title:'',amount:'',note:'',endDate:null,day:entry.cat==='subscription'?d.day:entry.day,paid:false,status:'planned',cat:entry.cat});
+    Object.assign(d,{title:'',amount:'',note:'',endDate:null,day:entry.cat==='subscription'?d.day:entry.day,status:'planned',cat:entry.cat});
     if(quick){
       quickCat=entry.cat;
       cell(parent,'status').value='planned';
@@ -529,35 +531,30 @@ async function changeCell(t,row){
       val=parseEntryAmount(t.value);
       if(e.type==='flow'&&val!==null&&val<=0)throw Error('방향은 구분에서 선택하고 금액은 양수로 입력해 주세요.');
     }
-    if(f==='paid')val=t.checked;
     if(e[f]!==val){
       await record(next=>{findEntry(id,next)[f]=val});
-      if(f==='paid')return refreshEntryRow(id,t,e.cat);
       refreshSums();
     }
   }catch(err){reportError(err);val=e[f]}
   if(f==='cat'||f==='status'){t.value=e[f];return}
-  if(f==='paid')t.checked=val;
-  else{
-    t.value=f==='day'?dayText(val):f==='amount'?amountText(val):(val??'');
-    if(f==='endDate')refreshEndDate(t);
-    t.defaultValue=t.value;
-    if(f==='amount'){
-      row.classList.toggle('wideamount',t.value.length>9);
-      const sign=$('.sign',row);
-      if(sign)sign.style.visibility=val===null?'hidden':'';
-      t.title=val===null?'비워 두거나 미정을 입력할 수 있어요':t.value+'원';
-    }
-    if(f==='title'||f==='note')updateCellPreview(t);
-    if(f==='note'){
-      const panel=$(`[data-detail="${id}"]`);
-      if(panel){cell(panel,'note').value=val;rememberInput(cell(panel,'note'))}
-    }
-    if(f==='title'||f==='day'||f==='endDate'){
-      const item=findEntry(id);
-      refreshRowLabels(row,item);
-      if(item.type==='flow')updateScheduleRow(row,item);
-    }
+  t.value=f==='day'?dayText(val):f==='amount'?amountText(val):(val??'');
+  if(f==='endDate')refreshEndDate(t);
+  t.defaultValue=t.value;
+  if(f==='amount'){
+    row.classList.toggle('wideamount',t.value.length>9);
+    const sign=$('.sign',row);
+    if(sign)sign.style.visibility=val===null?'hidden':'';
+    t.title=val===null?'비워 두거나 미정을 입력할 수 있어요':t.value+'원';
+  }
+  if(f==='title'||f==='note')updateCellPreview(t);
+  if(f==='note'){
+    const panel=$(`[data-detail="${id}"]`);
+    if(panel){cell(panel,'note').value=val;rememberInput(cell(panel,'note'))}
+  }
+  if(f==='title'||f==='day'||f==='endDate'){
+    const item=findEntry(id);
+    refreshRowLabels(row,item);
+    if(item.type==='flow')updateScheduleRow(row,item);
   }
 }
 function refreshRowLabels(row,item){
@@ -566,7 +563,6 @@ function refreshRowLabels(row,item){
   cell(row,'title').title=item.title;
   const detailTitle=$('.detail-title',row.parentElement);
   if(detailTitle)detailTitle.textContent=item.title;
-  cell(row,'paid')?.setAttribute('aria-label',item.title+' 납부');
   const menu=$('[data-act=detail]',row);
   menu.title=item.title+' 메모 및 관리';
   menu.setAttribute('aria-label',menu.title);
@@ -601,10 +597,21 @@ async function sheetAction(a,v,id){
     case 'jump':jump(v);break;
     case 'area':showArea(v);break;
     case 'openMonth':activeArea='';go(v);break;
+    case 'showPending':{
+      const key=draftKey(v);
+      if(!pendingReview.delete(key))pendingReview.add(key);
+      redrawTables([v]);
+      $(`#cat-${v} .pending-toggle`)?.focus({preventScroll:true});
+      break;
+    }
     case 'add':if(activeArea)showArea();focusField(cell($('#quick'),'title'),true);break;
     case 'edit':{
       const e=findEntry(id);
       if(activeArea||selected!==e.month){activeArea='';go(e.month)}
+      if(e.type==='fixed'&&!e.paid&&!pendingReview.has(draftKey(e.cat))){
+        pendingReview.add(draftKey(e.cat));
+        redrawTables([e.cat]);
+      }
       const row=$(`[data-entry="${id}"]`);
       focusField(cell(row,'title'),true);break;
     }
@@ -642,7 +649,7 @@ function rememberInput(t){
   const area=t.closest('[data-draft]');
   if(area&&t.dataset.field){
     const k=area.dataset.draft, f=t.dataset.field;
-    draft(k)[f]=f==='paid'?t.checked:t.value;
+    draft(k)[f]=t.value;
     if(f==='cat'&&k==='quick'){
       quickCat=t.value;
       const active=flowCats.includes(t.value);
@@ -729,8 +736,8 @@ app.addEventListener('keydown',async e=>{
     if(t.tagName==='SELECT')return;
     if(t.closest('[data-detail]'))detail(t.closest('[data-detail]').dataset.detail);
     else if(t.closest('#budgetedit'))budgetEdit();
-    else if(row?.dataset.entry&&f&&f!=='paid'){t.value=t.defaultValue;t.blur()}
-    else if(next&&f&&f!=='paid'&&f!=='cat'&&t.tagName!=='SELECT'){t.value='';rememberInput(t);t.blur()}
+    else if(row?.dataset.entry&&f){t.value=t.defaultValue;t.blur()}
+    else if(next&&f&&f!=='cat'&&t.tagName!=='SELECT'){t.value='';rememberInput(t);t.blur()}
     if(f==='endDate')refreshEndDate(t);
     return;
   }
@@ -773,7 +780,7 @@ app.addEventListener('paste',async e=>{
     const day=cat==='subscription'?0:parseDay(cell(zone,'day').value);
     const schedules=flowCats.includes(cat)||cat==='subscription'?parseSchedulePaste(raw,selected):null;
     const entries=schedules?missingSchedules(schedules,book):parseLedgerPaste(raw,selected,day,cat==='subscription').map(row=>
-      asSchedule({...row,id:uid(),month:selected,cat,type:typeFor(cat),paid:!fixedCats.includes(cat)},cell(zone,'status')?.value));
+      asSchedule({...row,id:uid(),month:selected,cat,type:typeFor(cat),paid:true},cell(zone,'status')?.value));
     if(!entries.length)throw Error('이미 있는 입출금 일정입니다.');
     await record(next=>{for(const entry of entries)next.entries.push(entry)});
     redrawTables(entries.map(e=>e.cat));

@@ -14,7 +14,9 @@ function orderButton(key,rows){
 }
 function rowHandle(e){
   if(!e)return '<span class="emptygrip"></span>';
-  return `<button type="button" class="grip" data-act="move" data-id="${e.id}" aria-label="${esc(e.title)} 이동" title="${canSettle(e)?(e.paid?'위로 끌어 완료 해제 · 눌러서 이동':'완료 줄에 끌어 놓기 · 눌러서 이동'):'끌어서 이동하거나 눌러서 분류·순서 변경'}" aria-expanded="false" aria-haspopup="dialog">${ic('GripVertical',14)}</button>`;
+  const hint=e.type==='flow'?(e.paid?'위로 끌어 완료 해제 · 눌러서 이동':'완료 줄에 끌어 놓기 · 눌러서 이동'):
+    e.type==='fixed'&&!e.paid?'미완료 · 눌러서 완료 처리':'끌어서 이동하거나 눌러서 분류·순서 변경';
+  return `<button type="button" class="grip" data-act="move" data-id="${e.id}" aria-label="${esc(e.title)} 이동" title="${hint}" aria-expanded="false" aria-haspopup="dialog">${ic('GripVertical',14)}</button>`;
 }
 function sectionHandle(k){
   return `<button class="grip sectiongrip" data-act="swap" data-val="${k}" title="끌어서 다른 표와 자리 바꾸기" aria-label="${labels(k)} 표 위치 변경" aria-expanded="false" aria-haspopup="dialog">${ic('GripVertical',15)}</button>`;
@@ -29,7 +31,7 @@ function convertEntry(e,cat){
     const state=was==='flow'&&isInflow(e.cat)===isInflow(cat)?e.status:'check';
     Object.assign(e,asSchedule({...e,cat},state));
   }else{
-    e.paid=next!=='fixed'||(was==='fixed'||was==='flow'&&!isInflow(e.cat))&&e.paid;
+    e.paid=true;
     delete e.status;
     Object.assign(e,{cat,type:next});
   }
@@ -47,13 +49,13 @@ async function relocate(id,cat,index=null,focus=true){
   const before=findEntry(id);
   if(!before||before.month!==selected||!Object.hasOwn(cats,cat))return;
   const source=tableKey(before.cat), dest=tableKey(cat);
-  if(before.cat===cat&&(index===null||index===orderedRows(source).findIndex(e=>e.id===id)))return;
+  if(before.cat===cat&&(index===null||index===shownRows(source).findIndex(e=>e.id===id)))return;
   if(detailDrafts.has(id))throw Error('수정 중인 내용을 먼저 저장하거나 취소해 주세요.');
   await record(next=>{
     const item=findEntry(id,next);
     convertEntry(item,cat);
     if(index!==null){
-      const list=orderedRows(dest,next).filter(e=>e.id!==id);
+      const list=shownRows(dest,orderedRows(dest,next)).filter(e=>e.id!==id);
       list.splice(Math.max(0,index),0,item);
       list.forEach((e,i)=>e.rank=i);
     }
@@ -64,7 +66,7 @@ async function relocate(id,cat,index=null,focus=true){
 }
 async function settleEntry(id,done,focus){
   const entry=findEntry(id);
-  if(!canSettle(entry)||entry.month!==selected||entry.paid===done)return;
+  if(!canSettle(entry)||entry.month!==selected||entry.paid===done||entry.type==='fixed'&&!done)return;
   await record(next=>{
     const item=findEntry(id,next);
     if(item.type==='flow')Object.assign(item,asSchedule(item,done?'done':'planned'));
@@ -107,7 +109,7 @@ function movePicker(id,section){
   menu.setAttribute('role','dialog');
   menu.setAttribute('aria-label',swapping?'표 위치 바꾸기':'항목 이동');
   const currentKey=swapping?section:entry.cat;
-  const list=swapping?[]:orderedRows(tableKey(currentKey)).filter(e=>!canSettle(e)||e.paid===entry.paid);
+  const list=swapping?[]:shownRows(tableKey(currentKey)).filter(e=>entry.type!=='flow'||e.paid===entry.paid);
   const n=list.indexOf(entry);
   const choices=keys=>`<div class="moveoptions">${keys.map(k=>
     `<button data-act="${swapping?'swapTo':'moveTo'}" data-val="${k}" data-id="${swapping?section:id}" ${currentKey===k?'disabled':''}>${labels(k)}</button>`).join('')}</div>`;
@@ -116,7 +118,7 @@ function movePicker(id,section){
       <button data-act="step" data-val="-1" data-id="${id}" ${n<=0?'disabled':''}>${ic('ArrowUp',14)}위로</button>
       <button data-act="step" data-val="1" data-id="${id}" ${n>=list.length-1?'disabled':''}>${ic('ArrowDown',14)}아래로</button>
     </div>`}
-    ${canSettle(entry)?`<button type="button" class="settle-action" data-act="settle" data-val="${entry.paid?'open':'done'}" data-id="${id}">${ic(entry.paid?'RotateCcw':'CircleCheck',15)}${entry.paid?reopenLabel(entry):'완료'}</button>`:''}
+    ${canSettle(entry)&&(entry.type==='flow'||!entry.paid)?`<button type="button" class="settle-action" data-act="settle" data-val="${entry.paid?'open':'done'}" data-id="${id}">${ic(entry.paid?'RotateCcw':'CircleCheck',15)}${entry.paid?reopenLabel(entry):'완료'}</button>`:''}
     ${swapping?choices(book.layout||defaultLayout):`<p>입출금 일정</p>${choices(flowCats)}<p>일반 수입 · 지출</p>${choices(['income',...fixedCats,...spending])}`}`;
   document.body.append(menu);
   moveOrigin=origin;
@@ -136,7 +138,7 @@ async function moveAction(a,v,id){
   if(a==='moveTo')return relocate(id,v);
   if(a==='swapTo')return tradeTables(id,v);
   if(a==='step'){
-    const item=findEntry(id), group=orderedRows(tableKey(item.cat));
+    const item=findEntry(id), group=shownRows(tableKey(item.cat));
     return relocate(id,item.cat,group.indexOf(item)+Number(v));
   }
   if(a==='dateOrder'){
@@ -195,7 +197,7 @@ function pointDestination(){
     return;
   }
   drag.table=table;
-  if(same&&canSettle(item)&&item.paid&&!inDone){
+  if(same&&item.type==='flow'&&item.paid&&!inDone){
     if(node.closest('.filled,.newline')){
       table.classList.add('reopening');
       ghost.textContent=`${reopenLabel(item)} · ${item.title}`;

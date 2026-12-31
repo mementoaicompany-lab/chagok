@@ -327,12 +327,12 @@ function copyFixed(cat='fixed'){
   const existing=rowsIn().filter(e=>e.cat===cat);
   const candidates=prev.filter(e=>!existing.some(x=>x.title===e.title));
   if(!candidates.length)return tell(`가져올 새 ${name} 항목이 없어요.`);
-  modal(`지난달 ${name} 불러오기`,`<p>같은 이름의 항목은 제외했어요. 선택한 항목은 납부 전 상태로 등록됩니다.</p>
+  modal(`지난달 ${name} 불러오기`,`<p>같은 이름의 항목은 건너뛰고, 선택한 항목은 이번 달 완료 내역에 추가합니다.</p>
     ${candidates.map(e=>`<label class="check copyrow"><input type="checkbox" name="copy" value="${e.id}" checked>${esc(e.title)}<b>${cash(e.amount)}</b></label>`).join('')}`,
     '불러오기',async f=>{
       const ids=f.getAll('copy');
       if(!ids.length)throw Error('가져올 항목을 선택해 주세요.');
-      await change(next=>candidates.filter(e=>ids.includes(e.id)).forEach(e=>next.entries.push({...e,id:uid(),month:selected,day:Math.min(days(selected),e.day),note:'',paid:false})),`${name} 내역을 불러왔어요`);
+      await change(next=>candidates.filter(e=>ids.includes(e.id)).forEach(e=>next.entries.push({...e,id:uid(),month:selected,day:Math.min(days(selected),e.day),note:'',paid:true})),`${name} 내역을 불러왔어요`);
     });
 }
 

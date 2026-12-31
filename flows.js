@@ -217,7 +217,7 @@ function parseSchedulePaste(raw,m){
       else if(/(?:수령|납부|입금|출금)\s*완료$/.test(label))status='done';
       else if(rent||card||(loan&&/예정/.test(label)))status='planned';
       const entry={id:uid(),month:m,cat,day,title,amount,note:memo};
-      if(subscription)return {...entry,type:'fixed',paid:status==='done'};
+      if(subscription)return {...entry,type:'fixed',paid:true};
       return asSchedule(entry,status);
     }catch(err){throw Error(`${start}행에서 확인해 주세요. ${err.message}`)}
   });

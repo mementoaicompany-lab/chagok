@@ -163,7 +163,6 @@ input::placeholder,textarea::placeholder{color:#94a0a9;font-weight:420}
 .check{margin-top:16px;font-size:14px;font-weight:540;color:#41535d;gap:8px;cursor:pointer}
 .check input{margin:0;width:17px;height:17px;flex:none;accent-color:var(--green)}
 .check.refund{font-size:13px;margin-top:10px;color:var(--sub)}
-#paidfield{height:44px;flex:1}
 .copyrow{min-height:25px}
 .copyrow b{margin-left:auto}
 .rowbtn{justify-content:flex-start;width:100%;padding:15px 4px;gap:13px;text-align:left;border-bottom:1px solid var(--rule);font-size:15px;font-weight:620}
@@ -266,9 +265,9 @@ header{position:sticky;top:0;z-index:8;background:white;border-color:var(--outli
   display:grid;grid-template-columns:var(--cells);
   align-items:stretch;border-top:1px solid var(--grid);position:relative;font-size:var(--cell);
 }
-.line>input,.writing,.line>span,.paidcell,.pick,.flowmoney{border-radius:0;margin:0;outline:none;min-height:var(--row);border-right:1px solid var(--grid);width:100%;min-width:0}
+.line>input,.writing,.line>span,.pick,.flowmoney{border-radius:0;margin:0;outline:none;min-height:var(--row);border-right:1px solid var(--grid);width:100%;min-width:0}
 .line input,.line textarea,.line select{font-weight:460;letter-spacing:-.01em;padding:0 7px;text-overflow:ellipsis;font-size:inherit;line-height:1.3}
-.line [data-field=day],.paidcell,.colnames span{display:grid;place-items:center;text-align:center;padding:0 1px;color:#53626e;font-size:12px}
+.line [data-field=day],.colnames span{display:grid;place-items:center;text-align:center;padding:0 1px;color:#53626e;font-size:12px}
 .line textarea{display:block;align-self:center;width:100%;min-height:var(--row);border-radius:0;margin:0;resize:none;color:#53606d;font-size:12px;padding:5px 7px;line-height:16px;white-space:pre-wrap;overflow:hidden;word-break:normal;overflow-wrap:anywhere}
 .line textarea[data-field=title]{font-size:var(--cell);color:var(--ink);border-color:var(--grid)}
 .line textarea[data-field=title]::placeholder{white-space:nowrap;font-size:12px}
@@ -283,12 +282,6 @@ header{position:sticky;top:0;z-index:8;background:white;border-color:var(--outli
   outline:none;box-shadow:inset 0 0 0 1.6px #00876a;border-color:transparent;background:#f9fffd;position:relative;text-overflow:clip;
 }
 .line input:disabled{color:#697d82;opacity:1}
-.paidcell{position:relative;cursor:pointer}
-.paidcell input{position:absolute;inset:0;opacity:0;height:100%;width:100%;margin:0}
-.paidcell i{display:grid;place-items:center;width:14px;height:14px;background:white;border:1px solid #b7c4cb;border-radius:3px;color:white}
-.paidcell input:checked+i{background:#168668;border-color:#168668}
-.paidcell input:focus-visible+i{outline:2px solid #0a9674;outline-offset:2px}
-.paidcell svg{stroke-width:3}
 .flowmoney,.pick{display:flex;align-items:center;position:relative}
 .pick select{width:100%;height:100%;appearance:none;color:inherit;letter-spacing:-.02em;font-weight:580;text-align:center;text-align-last:center;font-size:12px;padding:0 16px 0 4px}
 .pick svg{pointer-events:none;position:absolute;right:5px;color:currentColor;opacity:.7}
@@ -496,7 +489,7 @@ input,button,textarea,select,.sheet,.supplement{scroll-margin-top:68px;scroll-ma
 }
 /* Keep the ledger grids aligned. */
 :root{
-  --pairs:repeat(2,minmax(0,1fr));--grip:21px;--day:40px;--check:28px;--menu:23px;
+  --pairs:repeat(2,minmax(0,1fr));--grip:21px;--day:40px;--menu:23px;
   --money:clamp(80px,20%,112px);--memo:32%;--inset:7px;
 }
 html{scroll-padding-block-start:57px}
@@ -524,7 +517,7 @@ html{scroll-padding-block-start:57px}
 }
 .priority,#groups{--across:2;align-items:stretch}
 #board>.priority+.priority{margin-block-start:var(--gutter)}
-.schedule-grid .sheet h2{flex-wrap:wrap;row-gap:2px;padding-block:2px}
+:is(.schedule-grid,.completed-grid) .sheet h2{flex-wrap:wrap;row-gap:2px;padding-block:2px}
 @media(max-width:940px){
   .schedule-grid{--across:1;grid-template-columns:minmax(0,1fr)}
 }
@@ -532,9 +525,8 @@ html{scroll-padding-block-start:57px}
   --cells:var(--grip) var(--day) minmax(0,1fr) var(--money) var(--memo) var(--menu);
   --extra:0px;display:flex;flex-direction:column;min-inline-size:0;
 }
-.sheet.fixed{--cells:var(--grip) var(--day) var(--check) minmax(0,1fr) var(--money) var(--memo) var(--menu)}
 .sheet[data-cat=subscription]{
-  --cells:var(--grip) 102px var(--check) minmax(0,1fr) var(--money) 23% var(--menu)
+  --cells:var(--grip) 102px minmax(0,1fr) var(--money) 23% var(--menu)
 }
 .enddate-cell{position:relative;display:flex;align-items:center;min-width:0}
 .line .enddate-cell{border-inline-end:1px solid var(--grid)}
@@ -542,7 +534,8 @@ html{scroll-padding-block-start:57px}
   box-sizing:border-box;width:100%;height:100%;min-width:0;
   padding-inline:4px;font-size:11.5px;letter-spacing:0;font-variant-numeric:tabular-nums
 }
-.enddate-cell input:not(:focus){color:transparent}
+.line .enddate-cell input[type=date]:not(:focus){color:transparent;-webkit-text-fill-color:transparent}
+.enddate-cell input:not(:focus)::-webkit-datetime-edit{opacity:0}
 .enddate-cell input::-webkit-calendar-picker-indicator{cursor:pointer;margin:0;padding:0;inline-size:12px}
 .enddate-preview{
   position:absolute;inset-inline:3px 17px;text-align:center;white-space:nowrap;
@@ -551,7 +544,7 @@ html{scroll-padding-block-start:57px}
 .enddate-cell:focus-within .enddate-preview{visibility:hidden}
 .priority .line[data-entry] .enddate-preview{font-weight:700;color:#15191d}
 @media(max-width:480px){
-  .sheet[data-cat=subscription]{--cells:var(--grip) 92px 22px minmax(0,1fr) 66px 15% var(--menu)}
+  .sheet[data-cat=subscription]{--cells:var(--grip) 92px minmax(0,1fr) 66px 15% var(--menu)}
   .line .enddate-cell input{font-size:11px}
 }
 
@@ -652,7 +645,7 @@ html{scroll-padding-block-start:57px}
 .balance-line :is(.balance-amount,.balance-rate):focus-within,.balance-line textarea:focus{background:#f8fffc;box-shadow:inset 0 0 0 1.5px #00876a}
 [data-piece=approx]:focus-visible{outline-offset:1px}
 @media(max-width:1280px){
-  :root{--day:38px;--grip:20px;--check:26px;--menu:22px;--inset:5px;--money:clamp(78px,21%,108px);--memo:31%}
+  :root{--day:38px;--grip:20px;--menu:22px;--inset:5px;--money:clamp(78px,21%,108px);--memo:31%}
 }
 @media(max-width:1100px){
   .sheet h2{gap:4px}
@@ -690,7 +683,7 @@ html{scroll-padding-block-start:57px}
   .balance-line.balance-cols>span:nth-child(3){border-inline-end:0}
 }
 @media(max-width:365px){
-  :root{--memo:28%;--menu:21px;--check:25px;--grip:19px;--day:32px;--money:72px}
+  :root{--memo:28%;--menu:21px;--grip:19px;--day:32px;--money:72px}
   .balance-hint{display:none}
 }
 #dayMenu{position:fixed;z-index:12;display:grid;grid-template-columns:repeat(7,1fr);gap:2px;width:min(246px,calc(100% - 14px));max-height:calc(100dvh - 12px);overflow:auto;padding:9px;background:white;border:1px solid #cfd8dc;border-radius:9px;box-shadow:0 6px 24px #14263421;font-size:12.5px}
@@ -712,12 +705,13 @@ html{scroll-padding-block-start:57px}
 .can-finish .done-band.drop-ready span{color:white}
 .priority .settled{flex:none}
 .priority .settled .blanktrack{background:#f2f3f5;cursor:default}
-.priority .settled .record>.line{background:#eff1f3;border-color:#d9dee3;color:#545e68}
-.priority .settled .line:is(:hover,:focus-within){background:#e7ebee}
-.priority .settled .line :is(input,textarea,.flowmoney,.flowtype,.flowstate,.titlecell,select){color:#535f69}
+.priority :is(.settled .record>.line,.fixed .line.paid-row){background:#eff1f3;border-color:#d9dee3;color:#545e68}
+.priority :is(.settled .line,.fixed .line.paid-row):is(:hover,:focus-within){background:#e7ebee}
+.priority :is(.settled .line,.fixed .line.paid-row) :is(input[data-field=amount],textarea,.flowmoney,.flowtype,.flowstate,.titlecell,select){color:#535f69}
+.priority .fixed .pending-row{background:#fffae9}
+.pending-toggle{background:#ffffff24}
 .priority .line[data-entry] input[data-field=day]{color:#15191d}
 .priority .settled .flowstate select{background:#dce1e6;color:#414e59}
-.priority .settled .paidcell input:checked+i{background:#687482;border-color:#687482}
 .priority .settled .line :is(input,textarea,select):focus{color:var(--ink)}
 .priority .reopening .filled:not(.settled) .line,.priority .reopening .newline{background:#ddf4ec}
 #moveMenu .settle-action{width:100%;background:#e5f3ee;color:#065e50;min-height:34px;margin-top:5px;border-radius:5px;font-weight:630}
