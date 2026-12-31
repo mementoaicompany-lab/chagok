@@ -364,7 +364,7 @@ function refreshSums() {
   const rows=rowsIn();
   for(const key of flowTableKeys){
     const schedules=rows.filter(e=>tableKey(e.cat)===key);
-    $(`#cat-${key} .flowbadges`).innerHTML=flowBadges(schedules);
+    $(`#cat-${key} .flowbadges`).innerHTML=flowBadges(key,schedules);
   }
   for(const k of categoryKeys){
     const entries=rows.filter(e=>e.cat===k);

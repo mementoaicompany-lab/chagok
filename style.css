@@ -256,6 +256,9 @@ header{position:sticky;top:0;z-index:8;background:white;border-color:var(--outli
 .copyold{color:inherit;font-size:11.5px;gap:4px;font-weight:530;padding:0 3px;border-radius:4px}
 .copyold:hover{background:#ffffff77}
 .flowbadges,.paidcount{gap:8px;margin-left:2px;font-size:11.5px;font-weight:530;color:#fff}
+.flowbadges{flex-wrap:wrap;row-gap:2px}
+.flow-net{padding:2px 6px;border-radius:4px;background:#064f46;white-space:nowrap}
+.flow-net strong{font-variant-numeric:tabular-nums;font-weight:700}
 .duecount{font-weight:675;color:#633c0a;background:#ffe49a;padding:2px 5px;border-radius:4px}
 .sheet h2 button.iconbtn{width:22px;height:24px}
 .sheet h2 .iconbtn:hover{background:#ffffff99}
@@ -521,9 +524,9 @@ html{scroll-padding-block-start:57px}
 }
 .priority,#groups{--across:2;align-items:stretch}
 #board>.priority+.priority{margin-block-start:var(--gutter)}
+.schedule-grid .sheet h2{flex-wrap:wrap;row-gap:2px;padding-block:2px}
 @media(max-width:940px){
   .schedule-grid{--across:1;grid-template-columns:minmax(0,1fr)}
-  .schedule-grid .sheet h2{flex-wrap:wrap;row-gap:0}
 }
 .sheet{
   --cells:var(--grip) var(--day) minmax(0,1fr) var(--money) var(--memo) var(--menu);

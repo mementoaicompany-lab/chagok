@@ -82,10 +82,18 @@ function flowRow(key,e){
     ${rowAction(e,key)}
   </div>${extraDetails(e)}`;
 }
-function flowBadges(rows){
-  if(!rows.length)return '';
+function flowNetBadge(rows){
+  const missing=rows.filter(e=>e.amount===null).length;
+  const net=missing&&missing===rows.length?null:flowSummary(rows).estimate;
+  const amount=(!mask&&net>0?'+':'')+cash(net);
+  const hint='월세 합계 − 대출금 합계 · 완료 포함'+(missing?` · 금액 미정 ${fmt(missing)}건 제외`:'');
+  return `<span class="flow-net" title="${hint}">손익 <strong>${amount}</strong></span>`;
+}
+function flowBadges(key,rows){
+  const net=key==='flow'?flowNetBadge(rows):'';
+  if(!rows.length)return net;
   const due=rows.filter(e=>e.status==='late');
-  return `<span class="flowcount">${rows.filter(e=>e.paid).length}/${rows.length}건 완료</span>
+  return `${net}<span class="flowcount">${rows.filter(e=>e.paid).length}/${rows.length}건 완료</span>
     ${due.length?`<span class="duecount">${due.some(e=>isInflow(e.cat))?'미수':''}${due.some(e=>isInflow(e.cat))&&due.some(e=>!isInflow(e.cat))?'·':''}${due.some(e=>!isInflow(e.cat))?'미납':''} ${due.length}건</span>`:''}`;
 }
 function flowTable(key){
@@ -93,7 +101,7 @@ function flowTable(key){
   const title=labels(key);
   const copy=primary&&rowsIn(offset(selected,-1)).some(e=>flowGroups.flow.cats.includes(e.cat));
   return `<section class="sheet flow" id="cat-${key}" data-cat="${key}" aria-label="${title} 일정">
-    <h2>${ic('CalendarClock',16)}<span class="sheet-name">${title}</span><span class="flowbadges">${flowBadges(rows)}</span>
+    <h2>${ic('CalendarClock',16)}<span class="sheet-name">${title}</span><span class="flowbadges">${flowBadges(key,rows)}</span>
       <span class="sheetops">
         ${orderButton(key,rows)}
         ${primary&&!demo&&!book.entries.some(e=>e.type==='flow')?`<button class="copyold" data-act="import">${ic('FolderOpen',13)}일정 가져오기</button>`:''}
