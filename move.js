@@ -23,11 +23,11 @@ function convertEntry(e,cat){
   const was=e.type;
   const next=typeFor(cat);
   if(next==='flow'){
-    if(e.amount<=0)throw Error('0원과 환불은 입출금 일정으로 옮길 수 없어요.');
+    if(e.amount!==null&&e.amount<=0)throw Error('0원과 환불은 입출금 일정으로 옮길 수 없어요.');
     const state=was==='flow'&&isInflow(e.cat)===isInflow(cat)?e.status:'check';
     Object.assign(e,asSchedule({...e,cat},state));
   }else{
-    e.paid=cat!=='fixed'||(was==='flow'&&!isInflow(e.cat)&&e.paid);
+    e.paid=next!=='fixed'||(was==='fixed'||was==='flow'&&!isInflow(e.cat))&&e.paid;
     delete e.status;
     Object.assign(e,{cat,type:next});
   }
@@ -115,7 +115,7 @@ function movePicker(id,section){
       <button data-act="step" data-val="1" data-id="${id}" ${n>=list.length-1?'disabled':''}>${ic('ArrowDown',14)}아래로</button>
     </div>`}
     ${canSettle(entry)?`<button type="button" class="settle-action" data-act="settle" data-val="${entry.paid?'open':'done'}" data-id="${id}">${ic(entry.paid?'RotateCcw':'CircleCheck',15)}${entry.paid?reopenLabel(entry):'완료'}</button>`:''}
-    ${swapping?choices(book.layout||defaultLayout):`<p>입출금 일정</p>${choices(flowCats)}<p>일반 수입 · 지출</p>${choices(['income','fixed',...spending])}`}`;
+    ${swapping?choices(book.layout||defaultLayout):`<p>입출금 일정</p>${choices(flowCats)}<p>일반 수입 · 지출</p>${choices(['income',...fixedCats,...spending])}`}`;
   document.body.append(menu);
   moveOrigin=origin;
   origin.setAttribute('aria-expanded','true');

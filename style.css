@@ -271,7 +271,8 @@ button.metric:hover{background:#edf6f3}
 .sheet h2 .categoryTotal{margin-left:auto;color:#384552;font-size:13.5px;font-weight:680;letter-spacing:-.01em;text-align:right}
 .sheet.flow{--accent:#087664}
 .sheet.fixed{--accent:#b34650}
-.priority .sheet h2{background:var(--accent);color:white;padding-inline-start:11px;flex-wrap:wrap}
+.sheet[data-cat=subscription]{--accent:#625397}
+.priority .sheet h2{background:var(--accent);color:white;padding-inline-start:11px;flex-wrap:nowrap;min-width:0}
 .priority .sheet h2>svg,.priority .sheet .categoryTotal,.priority .sheet h2 button{color:inherit}
 .priority .sheet h2 button:hover{background:#ffffff26}
 .priority .sheet .copyold:hover{color:white}
@@ -279,7 +280,7 @@ button.metric:hover{background:#edf6f3}
 .sheetops{gap:8px;margin-left:auto}
 .copyold{color:inherit;font-size:11.5px;gap:4px;font-weight:530;padding:0 3px;border-radius:4px}
 .copyold:hover{background:#ffffff77}
-#flowbadges,#paidcount{gap:8px;margin-left:2px;font-size:11.5px;font-weight:530;color:#fff}
+#flowbadges,.paidcount{gap:8px;margin-left:2px;font-size:11.5px;font-weight:530;color:#fff}
 .duecount{font-weight:675;color:#633c0a;background:#ffe49a;padding:2px 5px;border-radius:4px}
 .sheet h2 button.iconbtn{width:22px;height:24px}
 .sheet h2 .iconbtn:hover{background:#ffffff99}
@@ -315,25 +316,23 @@ button.metric:hover{background:#edf6f3}
 .pick svg{pointer-events:none;position:absolute;right:5px;color:currentColor;opacity:.7}
 .pick option{color:#21343d;background:white}
 .flowmoney input{width:100%;height:100%;padding-left:0}
-.flow .flowmoney,.flowtype{color:#36588e}
-.flow .inflow :is(.flowmoney,.flowtype){color:#007353}
-.flow .line:not([data-kind=loan],.inflow) :is(.flowmoney,.flowtype){color:#3e505d}
+.flow .line{--status-ink:#24538c}
+.flow .line :is(.flowmoney,.flowtype,.flowstate,.titlecell){color:var(--status-ink)}
+.flow .line .titlecell textarea{color:inherit}
 .flow .sign{padding-left:8px;font-size:13px;font-weight:650;line-height:1}
 .flowmoney [data-field=amount]{font-weight:620}
-.flowstate{color:#345c89;padding:3px 7px}
+.flowstate{padding:3px 7px}
 .flowstate select{background:#eaf1fa;border-radius:4px;font-size:11.5px;font-weight:570}
 .flowstate svg{right:11px}
-[data-status=done] .flowstate{color:#266b57}
-[data-status=done] .flowstate select{background:#e8f4ee}
+.flow .line:has(.flowstate option[value=done]:checked){--status-ink:#535f69}
+.flow .flowstate select:has(option[value=done]:checked){background:#dce1e6}
 .flow .line.attention{background:#fff7cc}
 .flow .line.attention:hover,.flow .line.attention:focus-within{background:#fff3b2}
-.flow .attention .flowstate{color:#8e5511}
-.flow .attention .flowstate select{background:#ffe9a4}
-.flow [data-status=late] .flowstate{color:#a13216}
-.flow [data-status=late] .flowstate select{background:#ffdfad;font-weight:680}
-.flow .attention [data-field=note]{color:#604e25}
+.flow .line:has(.flowstate option[value=check]:checked){--status-ink:#80500d}
+.flow .flowstate select:has(option[value=check]:checked){background:#ffe9a4}
+.flow .line:has(.flowstate option[value=late]:checked){--status-ink:#a13216}
+.flow .flowstate select:has(option[value=late]:checked){background:#ffdfad;font-weight:680}
 .flow .past .flowstate select{background:#ffefd4}
-.flow .past [data-field=day]{color:#935011;font-weight:610}
 .priority .colnames span,
 .priority .line[data-entry] :is([data-field=cat],[data-field=status],[data-field=note]){
   font-weight:620
@@ -341,15 +340,14 @@ button.metric:hover{background:#edf6f3}
 .priority .line[data-entry] :is([data-field=day],[data-field=title],[data-field=amount]){
   font-weight:700
 }
-.flowstate:has(option[value=planned]:checked),
 .quick.scheduled .statepick:has(option[value=planned]:checked){
   color:#24538c
 }
-.inflow .flowstate:has(option[value=planned]:checked),
+.flow .line.inflow:has(.flowstate option[value=planned]:checked){--status-ink:#a92135}
 .quick.inflow .statepick:has(option[value=planned]:checked){
   color:#a92135
 }
-.flow .inflow:not(.past,.attention) .flowstate select:has(option[value=planned]:checked){
+.flow .inflow:not(.past) .flowstate select:has(option[value=planned]:checked){
   background:#fbe9ec
 }
 .line.marked,.line.marked:hover{background:#fff7cc}
@@ -536,26 +534,9 @@ input,button,textarea,select,.sheet,.supplement{scroll-margin-top:68px;scroll-ma
   .sheet h2,.sheet h2 .categoryTotal{font-size:13px}
   .line [data-field=day]{font-size:11.5px}
   .line textarea{padding:6px 5px}
-  .flow .line{
-    grid-template-columns:22px 36px 65px minmax(0,1fr) 95px 24px;
-    grid-template-areas:"move date kind title money menu" "move status status memo memo menu";
-  }
-  .flow .line:not(.colnames)>:first-child{grid-area:move}
-  .flow [data-field=day]{grid-area:date}
-  .flow .flowtype{grid-area:kind}
-  .flow .flowmoney{grid-area:money;border-right:0}
-  .flow .flowstate{grid-area:status;padding:2px 8px 4px 0;min-height:26px}
-  .flow .flowstate svg{right:13px}
-  .flow .titlecell{grid-area:title}
-  .flow .memocell{grid-area:memo;min-height:26px}
-  .flow [data-field=note]{min-height:26px;padding:4px 5px}
-  .flow .line>.iconbtn{grid-area:menu}
-  .flow .colnames{grid-template-areas:"move date kind title money menu"}
-  .flow .colnames span:nth-child(6),.flow .colnames span:nth-child(7){display:none}
-  .flow .colnames span:nth-child(5){border-right:none}
   .flow .line>input,.flowtype,.flowmoney{border-color:#7f8c951f}
   .copyold{font-size:11px;min-height:28px}
-  #flowbadges,#paidcount{font-size:11px;gap:4px}
+  #flowbadges,.paidcount{font-size:11px;gap:4px}
   .boardbar h2{font-size:13.5px}
   .sheet.fixed h2,.sheet.flow h2{padding-inline:8px}
   .moveoptions button,.step button{min-height:37px}
@@ -574,7 +555,6 @@ input,button,textarea,select,.sheet,.supplement{scroll-margin-top:68px;scroll-ma
   .sheet .copyold svg{display:none}
   .sheet .copyold{font-size:10.5px}
   .fixed h2>svg{display:none}
-  .flow .line{grid-template-columns:19px 33px 62px minmax(0,1fr) 91px 22px}
   .flow .pick select{font-size:11.5px}
   .flow .flowtype svg{right:2px}
   .flow .sign{padding-left:4px}
@@ -586,7 +566,7 @@ input,button,textarea,select,.sheet,.supplement{scroll-margin-top:68px;scroll-ma
   .example{display:none}
   .metric small{line-height:1.2}
   .metric strong,.metric b{font-size:12.5px}
-  #paidcount{font-size:10px}
+  .paidcount{font-size:10px}
   .sheettools button{font-size:11px}
   .flow h2>svg{display:none}
 }
@@ -612,8 +592,7 @@ html{scroll-padding-block-start:57px}
 .quick .quick-part>input,.quick .choose,.quick .qamount{background:white}
 .quick .btn{padding-inline:18px}
 .priority,#groups{align-items:stretch}
-.priority{--across:2}
-.priority .flow{grid-column:span 2}
+.priority{--across:3;row-gap:var(--gutter)}
 #groups{--across:3}
 #groups .sheet{margin-block-end:var(--gutter)}
 #groups{margin-block-end:calc(-1 * var(--gutter))}
@@ -622,10 +601,34 @@ html{scroll-padding-block-start:57px}
   --extra:0px;display:flex;flex-direction:column;min-inline-size:0;
 }
 .sheet.fixed{--cells:var(--grip) var(--day) var(--check) minmax(0,1fr) var(--money) var(--memo) var(--menu)}
-.sheet.flow{--cells:var(--grip) var(--day) clamp(76px,12%,102px) minmax(0,1fr) clamp(112px,16%,144px) clamp(86px,13%,108px) minmax(0,1.15fr) var(--menu)}
+.sheet.flow{
+  --cells:var(--grip) 34px clamp(60px,14%,78px) minmax(0,1.6fr) clamp(94px,21%,124px) 70px minmax(0,1fr) var(--menu)
+}
+.sheet.flow .flowstate{padding-inline:3px}
+.sheet.flow .flowstate svg{right:5px}
+.sheet.flow .pick select{padding-inline:2px 12px}
+.sheet.flow .sign{padding-inline-start:4px}
+.sheet.flow .colnames .schedulehead b{display:none}
+@media(min-width:640px) and (max-width:1080px){.sheet.flow .colnames .schedulehead b{display:inline}}
+.sheet-name,.flowcount,.paidcount,.categoryTotal{white-space:nowrap}
+.priority h2 .copyold{white-space:nowrap;gap:3px}
+.priority h2 .categoryTotal{margin-inline-start:auto}
+.priority :is(.sheet-name,.categoryTotal){flex-shrink:0}
 .sheet .record{display:flex;flex-direction:column;min-width:0}
 .record>.line{flex:1}
-.writing{display:flex;align-items:center}
+.writing{position:relative;display:flex;align-items:center;min-inline-size:0;font-weight:460}
+.writing .cell-preview{display:none}
+.writing:not(:focus-within):has(.cell-preview:not(:empty)) .cell-preview{
+  display:block;position:absolute;inset-inline:0;font:inherit;line-height:16px;
+  padding-inline:var(--inset);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;pointer-events:none
+}
+.writing:not(:focus-within):has(.cell-preview:not(:empty)) textarea{opacity:0}
+.line .writing textarea{padding-inline:var(--inset);white-space:pre;block-size:var(--row);padding-block:5px;overflow:hidden}
+.line .writing textarea:focus{overflow:auto;scrollbar-width:none}
+.writing.memocell .cell-preview{color:#53606d;font-size:12px}
+.priority .writing.titlecell{font-weight:700}
+.priority .writing.memocell{font-weight:620}
+
 .line textarea{border:0;outline:none}
 .line textarea[data-field=title]{background:transparent}
 .line :is(textarea,input):focus{background:#fafffd}
@@ -638,6 +641,7 @@ html{scroll-padding-block-start:57px}
 .colnames .texthead,.colnames .moneyhead{font-weight:560}
 .line [data-field=amount]{padding-inline-end:var(--inset)}
 .line .flowmoney{gap:2px}
+.sheet.flow .flowmoney input{padding-inline-start:0}
 .line .flowmoney input{font-variant-numeric:tabular-nums}
 .line .flowstate{align-items:center;justify-content:center}
 .line .flowstate select{max-block-size:21px;min-block-size:20px}
@@ -719,21 +723,14 @@ html{scroll-padding-block-start:57px}
 }
 @media(max-width:1080px){
   #groups{--across:2;grid-template-columns:repeat(2,minmax(0,1fr))}
-  .priority{grid-template-columns:repeat(2,minmax(0,1fr))}
-  .priority .flow{grid-column:auto}
+  .priority{--across:1;grid-template-columns:minmax(0,1fr)}
   .quick-first{grid-template-columns:95px minmax(0,1fr)}
   .quick .btn{padding-inline:12px}
-  .sheet.flow{--cells:var(--grip) var(--day) 64px minmax(0,1fr) 90px 70px minmax(0,1.08fr) var(--menu)}
+  .sheet.flow{--cells:var(--grip) var(--day) 73px minmax(0,1fr) 100px 82px minmax(0,1fr) var(--menu)}
   .balance-line{grid-template-columns:68px 136px 78px minmax(0,1fr)}
-}
-@media(min-width:926px) and (max-width:1000px),(max-width:350px){
-  .colnames .schedulehead b{display:none}
 }
 @media(max-width:925px){
   html{scroll-padding-block-start:85px}
-  .priority{--across:1;grid-template-columns:minmax(0,1fr)}
-  .priority .flow{margin-block-end:var(--gutter)}
-  .sheet.flow{--cells:var(--grip) var(--day) 83px minmax(0,1fr) 108px 89px minmax(0,1.1fr) var(--menu)}
   .quick,.quick.scheduled{padding:0;gap:6px}
   .quick-first{grid-template-columns:92px minmax(0,1fr)}
   .quick-value{grid-template-columns:minmax(0,1fr) 100px}
@@ -823,13 +820,24 @@ html{scroll-padding-block-start:57px}
 .priority .settled .blanktrack{background:#f2f3f5;cursor:default}
 .priority .settled .record>.line{background:#eff1f3;border-color:#d9dee3;color:#545e68}
 .priority .settled .line:is(:hover,:focus-within){background:#e7ebee}
-.priority .settled .line :is(input,textarea,.flowmoney,.flowtype,.flowstate,select){color:#535f69}
+.priority .settled .line :is(input,textarea,.flowmoney,.flowtype,.flowstate,.titlecell,select){color:#535f69}
+.priority .line[data-entry] input[data-field=day]{color:#15191d}
 .priority .settled .flowstate select{background:#dce1e6;color:#414e59}
 .priority .settled .paidcell input:checked+i{background:#687482;border-color:#687482}
 .priority .settled .line :is(input,textarea,select):focus{color:var(--ink)}
 .priority .reopening .filled:not(.settled) .line,.priority .reopening .newline{background:#ddf4ec}
 #moveMenu .settle-action{width:100%;background:#e5f3ee;color:#065e50;min-height:34px;margin-top:5px;border-radius:5px;font-weight:630}
 #moveMenu .settle-action:hover{background:#d4efe4}
+@media(max-width:480px){
+  .priority .sheet.flow{
+    --cells:18px 34px 61px minmax(0,1.5fr) 94px 70px minmax(0,1fr) 20px;
+    display:block;overflow-x:auto
+  }
+  .sheet.flow :is(.line,.editline,.done-band){min-inline-size:430px}
+  .sheet.flow .blanktrack{display:none}
+  .sheet.flow h2{position:sticky;inset-inline-start:0;inline-size:100%}
+  .priority .sheet.fixed .categoryTotal{font-size:12px}
+}
 @media(max-width:680px){.done-band{min-height:38px}.priority .grip svg{width:16px;height:16px}}
 @media print{.balances{display:none!important}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}

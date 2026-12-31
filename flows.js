@@ -12,7 +12,7 @@ const flowTypes={
 Object.assign(cats,flowTypes);
 const flowCats=Object.keys(flowTypes), flowStates=['planned','done','late','check'];
 const isInflow=k=>k==='rent'||k==='collect';
-const signedValue=e=>e.type==='flow'&&!isInflow(e.cat)?-e.amount:e.amount;
+const signedValue=e=>e.amount!==null&&e.type==='flow'&&!isInflow(e.cat)?-e.amount:e.amount;
 const stateLabel=({cat,status})=>({
   planned:isInflow(cat)?'입금 예정':'출금 예정',
   done:isInflow(cat)?'입금 완료':'출금 완료',
@@ -39,7 +39,7 @@ function flowOptions(cat){
 }
 function asSchedule(e,status='planned'){
   if(!flowCats.includes(e.cat))return e;
-  if(e.amount<=0)throw Error('입출금 방향은 분류로 정합니다. 금액은 양수로 입력해 주세요.');
+  if(e.amount!==null&&e.amount<=0)throw Error('입출금 방향은 분류로 정합니다. 금액은 양수로 입력해 주세요.');
   return {...e,type:'flow',status,paid:status==='done'};
 }
 function updateScheduleRow(row,e){
@@ -62,7 +62,7 @@ function flowRow(e){
     ${dayInput(d,name)}
     <label class="pick flowtype"><select data-field="cat" aria-label="${esc(name)} 구분">${flowOptions(k)}</select>${ic('ChevronDown',11)}</label>
     ${titleInput(d,name,'항목 추가')}
-    <label class="flowmoney"><span class="sign">${mask?'':isInflow(k)?'+':'−'}</span>${amountInput(d,name)}</label>
+    <label class="flowmoney"><span class="sign" ${e?.amount===null?'style="visibility:hidden"':''}>${mask?'':isInflow(k)?'+':'−'}</span>${amountInput(d,name)}</label>
     <label class="pick flowstate"><select data-field="status" aria-label="${esc(name)} 상태" title="${e&&pastDue(e)?'예정일이 지났어요. 실제 입출금 여부를 확인해 주세요.':stateLabel(d)}">${statusOptions(k,d.status)}</select>${ic('ChevronDown',11)}</label>
     ${noteInput(d,name)}
     ${rowAction(e,'flow')}
@@ -79,11 +79,11 @@ function flowTable(){
   const rows=orderedRows('flow');
   const copy=prev.rows.some(e=>['rent','loan'].includes(e.cat));
   return `<section class="sheet flow" id="cat-flow" data-cat="flow" aria-label="월세와 대출 입출금 일정">
-    <h2>${ic('CalendarClock',16)}입출금 일정 <span id="flowbadges">${flowBadges(f)}</span>
+    <h2>${ic('CalendarClock',16)}<span class="sheet-name">입출금 일정</span> <span id="flowbadges">${flowBadges(f)}</span>
       <span class="sheetops">
         ${orderButton('flow',rows)}
         ${!demo&&!book.entries.some(e=>e.type==='flow')?`<button class="copyold" data-act="import">${ic('FolderOpen',13)}일정 가져오기</button>`:''}
-        ${copy?`<button class="copyold" data-act="copyFlow" title="지난달 월세와 대출 불러오기">${ic('Copy',13)}지난달 불러오기</button>`:''}
+        ${copy?`<button class="copyold" data-act="copyFlow" title="지난달 월세와 대출 불러오기">${ic('Copy',13)}지난달</button>`:''}
       </span></h2>
     <div class="line colnames"><span></span><span>날짜</span><span>구분</span><span class="texthead schedulehead"><b>건물명 ·&nbsp;</b>항목</span><span class="moneyhead">금액</span><span>상태</span><span class="texthead">메모</span><span></span></div>
     ${priorityRows('flow',rows,flowRow)}
@@ -114,12 +114,12 @@ function copyFlow(){
 // Add only missing schedules to an existing book. The user has to explicitly
 // switch to full restore and acknowledge replacement to overwrite anything.
 let replaceImported=null;
-function missingFlows(incoming,existing){
+function missingSchedules(incoming,existing){
   const ids=new Set([...existing.entries,...existing.goals].map(e=>e.id));
   const signature=e=>[e.month,e.day,e.cat,e.title.replace(/\s+/g,''),e.amount].join('/');
-  const seen=new Set(existing.entries.filter(e=>e.type==='flow').map(signature));
-  return incoming.entries.filter(e=>{
-    if(e.type!=='flow'||ids.has(e.id)||seen.has(signature(e)))return false;
+  const seen=new Set(existing.entries.map(signature));
+  return incoming.filter(e=>{
+    if(ids.has(e.id)||seen.has(signature(e)))return false;
     ids.add(e.id);
     seen.add(signature(e));
     return true;
@@ -130,7 +130,7 @@ function reviewImport(incoming,key=null,notes=[]){
   const hasBalances=Object.keys(incoming.balances||{}).length;
   if(demo||(!flows.length&&!hasBalances))return newBook(incoming,key,notes);
   const extra=missingBalances(incoming,book), count=Object.keys(extra).length;
-  const add=missingFlows(incoming,book);
+  const add=missingSchedules(flows,book);
   const skipped=flows.length-add.length;
   replaceImported=()=>newBook(incoming,key,notes);
   const title=hasBalances?'누락된 기록 가져오기':'입출금 일정 가져오기';
@@ -162,14 +162,14 @@ function reviewImport(incoming,key=null,notes=[]){
 function parseSchedulePaste(raw,m){
   const lines=splitLedgerRows(raw);
   const hasExplicitSign=lines.some(r=>/^\([+\-−]\)/.test(r.cells[2]||''));
-  if(!hasExplicitSign&&!lines.some(r=>/^(?:월세|임대료|대출금)/.test(r.cells[0])&&r.cells.length>=3))return null;
+  if(!hasExplicitSign&&!lines.some(r=>/^(?:월세|임대료|대출금|구독서비스)/.test(r.cells[0])&&r.cells.length>=3))return null;
   if(/^구분|^종류/.test(lines[0]?.cells[0])&&/금액/.test(lines[0].cells[2]))lines.shift();
   return lines.map(({start,cells})=>{
     try{
       if(cells.length<3||cells.length>4)throw Error('구분, 건물명과 날짜, 금액, 메모 순으로 복사해 주세요.');
       const [label,property,rawAmount,note='']=cells;
       const sign=/^\(([+\-−])\)\s*/.exec(rawAmount);
-      const amount=parseWon(sign?rawAmount.slice(sign[0].length):rawAmount);
+      const amount=parseEntryAmount(sign?rawAmount.slice(sign[0].length):rawAmount);
       if(amount<0)throw Error('출금은 금액 앞에 (-)를 써 주세요.');
       const incoming=sign?.[1]==='+';
       const rent=/^(월세|임대료)/.test(label);
@@ -177,7 +177,7 @@ function parseSchedulePaste(raw,m){
       const card=/^\d{1,2}일$/.test(label)&&/카드/.test(property);
       const subscription=/^구독서비스/.test(label);
       if(!rent&&!loan&&!card&&!subscription&&!sign)throw Error('입출금 방향을 표시해 주세요.');
-      const cat=rent?'rent':loan?'loan':card?'card':incoming?'collect':'pay';
+      const cat=subscription?'subscription':rent?'rent':loan?'loan':card?'card':incoming?'collect':'pay';
       if(sign&&incoming!==isInflow(cat))throw Error('구분과 금액의 부호가 일치하지 않아요.');
       const time=card?null:/(?:(\d{1,2})월\s*)?(\d{1,2}일|중|미정)$/.exec(property);
       if(time?.[1]&&Number(time[1])!==Number(m.slice(5)))throw Error('날짜와 선택한 월이 다릅니다.');
@@ -190,7 +190,9 @@ function parseSchedulePaste(raw,m){
       if(/미납|미수|연체/.test(label))status='late';
       else if(/(?:수령|납부|입금|출금)\s*완료$/.test(label))status='done';
       else if(rent||card||(loan&&/예정/.test(label)))status='planned';
-      return asSchedule({id:uid(),month:m,cat,day,title,amount,note:memo},status);
+      const entry={id:uid(),month:m,cat,day,title,amount,note:memo};
+      if(subscription)return {...entry,type:'fixed',paid:status==='done'};
+      return asSchedule(entry,status);
     }catch(err){throw Error(`${start}행에서 확인해 주세요. ${err.message}`)}
   });
 }

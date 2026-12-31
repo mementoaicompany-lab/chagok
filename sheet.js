@@ -2,11 +2,11 @@
 
 // Schedule and fixed bills stay at the top. Other groups can trade positions.
 const defaultLayout=['home','coffee','dining','income','food','transport','hobby','learning','care','event','social','other'];
-const orderKeys=['flow','fixed',...defaultLayout];
+const orderKeys=['flow',...fixedCats,...defaultLayout];
 const tableKey=cat=>flowCats.includes(cat)?'flow':cat;
 const drafts=new Map(), detailDrafts=new Map(), opened=new Set(), undoStack=[];
 let writes=Promise.resolve(), outstanding=0, exportScope='month', quickCat='dining';
-const typeFor=k=>flowCats.includes(k)?'flow':k==='fixed'||k==='income'?k:'expense';
+const typeFor=k=>flowCats.includes(k)?'flow':fixedCats.includes(k)?'fixed':k==='income'?'income':'expense';
 const defaultDay=()=>selected===current?today.getDate():1;
 const draftKey=k=>`${selected}/${k}`;
 function draft(k){
@@ -60,7 +60,7 @@ function labels(k){
 }
 function categoryOptions(cat) {
   return `<optgroup label="입출금 일정">${flowOptions(cat)}</optgroup>
-    <option value="fixed" ${cat==='fixed'?'selected':''}>고정지출</option><option value="income" ${cat==='income'?'selected':''}>일반 수입</option>
+    ${fixedCats.map(k=>`<option value="${k}" ${cat===k?'selected':''}>${labels(k)}</option>`).join('')}<option value="income" ${cat==='income'?'selected':''}>일반 수입</option>
     <optgroup label="소비지출">${spending.map(k=>`<option value="${k}" ${k===cat?'selected':''}>${labels(k)}</option>`).join('')}</optgroup>`;
 }
 function startButton(){
@@ -97,17 +97,18 @@ function header(){
   </div></header>`;
 }
 function overview(){
-  const {total,income,budget,flows:f,expense}=summary();
+  const {rows,total,income,budget,flows:f,expense}=summary();
+  const uncertain=rows.filter(e=>e.amount===null).length;
   const part=(k,name,n,sub)=>`<button class="metric ${k}${!n&&f[k]?.open.length?' pending':''}" data-act="jump" data-val="${k}"><span>${name}</span><strong>${cash(n)}</strong><small>${sub}</small></button>`;
-  const outstanding=(a,name)=>a.open.length?`${name} ${cash(sum(a.open))}`:a.done.length?'모두 완료':'등록된 일정 없음';
+  const outstanding=(a,name)=>a.open.length?`${name} ${a.open.every(e=>e.amount===null)?'미정':cash(sum(a.open))}`:a.done.length?'모두 완료':'등록된 일정 없음';
   return `<div class="metricpair">${part('rent','월세 입금 완료',sum(f.rent.done),outstanding(f.rent,'받을 돈'))}
     ${part('loan','대출 출금 완료',sum(f.loan.done),outstanding(f.loan,'나갈 돈'))}</div>
     <div class="metricpair"><div class="metric net${!f.rent.done.length&&!f.loan.done.length&&(f.rent.open.length||f.loan.open.length)?' pending':''}"><span>월세 − 대출 ${ib('explain','Info','금액 계산 기준','',13)}</span><strong>${cash(f.net)}</strong><small>예상 차액 ${cash(f.estimate)}</small></div>
     ${part('income','일반 수입',income,'월세 제외')}</div>
-    <div class="metricpair">${part('expense','생활비 합계',total,`소비 ${cash(sum(expense))}`)}
+    <div class="metricpair">${part('expense','생활비 합계',total,`소비 ${cash(sum(expense))}${uncertain?` · 금액 미정 ${uncertain}건`:''}`)}
     <button class="metric budget ${budget&&total>budget?'excess':''}" data-act="budget" title="생활비 예산 설정">
       <span>${budget?(total>budget?'예산 초과':'남은 예산'):'생활비 예산'} ${ic('Pencil',12)}</span>
-      ${budget?`<strong>${cash(Math.abs(budget-total))}</strong><small>예산 ${cash(budget)}</small>`:`<b>예산 설정</b><small>고정지출 + 소비지출</small>`}
+      ${budget?`<strong>${cash(Math.abs(budget-total))}</strong><small>예산 ${cash(budget)}</small>`:`<b>예산 설정</b><small>고정지출 · 구독 · 소비</small>`}
     </button></div>`;
 }
 function quickEntry(){
@@ -117,14 +118,14 @@ function quickEntry(){
     <label class="choose daypick">${ic('CalendarDays',14)}<select data-field="day" aria-label="빠른 입력 날짜">${dayOptions(selected,d.day)}</select>${ic('ChevronDown',12)}</label>
     <label class="choose catpick"><select data-field="cat" aria-label="빠른 입력 분류">${categoryOptions(d.cat)}</select>${ic('ChevronDown',12)}</label>
     </div><div class="quick-part quick-value"><input data-field="title" aria-label="빠른 입력 항목" maxlength="180" placeholder="항목 입력" value="${esc(d.title)}">
-    <label class="qamount"><input data-field="amount" aria-label="빠른 입력 금액" inputmode="numeric" placeholder="금액" value="${mask?'':esc(d.amount)}" ${mask?'disabled':''}><span>원</span></label>
+    <label class="qamount"><input data-field="amount" aria-label="빠른 입력 금액" inputmode="numeric" placeholder="금액" title="비워 두거나 미정을 입력할 수 있어요" value="${mask?'':esc(d.amount)}" ${mask?'disabled':''}><span>원</span></label>
     </div><div class="quick-part quick-last"><label class="choose statepick" ${flow?'':'hidden'}><select data-field="status" aria-label="빠른 입력 상태">${statusOptions(d.cat,d.status)}</select>${ic('ChevronDown',12)}</label>
     <input data-field="note" aria-label="빠른 입력 메모" placeholder="메모" maxlength="600" value="${esc(d.note)}">
     <button class="btn primary" type="submit">${ic('Plus',15)}추가</button></div>
   </form>`;
 }
 function rowCheck(key,d,adding){
-  if(key!=='fixed')return '';
+  if(!fixedCats.includes(key))return '';
   return `<label class="paidcell"><input type="checkbox" data-field="paid" aria-label="${adding?'새 고정지출':esc(d.title)} 납부" ${d.paid?'checked':''}><i>${ic('Check',13)}</i></label>`;
 }
 function dayText(day){
@@ -207,14 +208,15 @@ window.addEventListener('resize',closeDayMenu);
 window.addEventListener('scroll',closeDayMenu,{passive:true});
 window.addEventListener('blur',closeDayMenu);
 function titleInput(d,name,placeholder='항목 추가'){
-  return `<div class="writing titlecell"><textarea rows="1" data-field="title" aria-label="${esc(name)} 항목" title="${esc(d.title)}" placeholder="${placeholder}" maxlength="180" enterkeyhint="next" autocomplete="off" spellcheck="false">${esc(d.title)}</textarea></div>`;
+  return `<div class="writing titlecell" title="${esc(d.title)}"><span class="cell-preview" aria-hidden="true">${esc(d.title)}</span><textarea rows="1" wrap="off" data-field="title" aria-label="${esc(name)} 항목" title="${esc(d.title)}" placeholder="${placeholder}" maxlength="180" enterkeyhint="next" autocomplete="off" spellcheck="false">${esc(d.title)}</textarea></div>`;
 }
+const amountText=amount=>amount===null?'미정':fmt(amount);
 function amountInput(d,name){
-  const amount=mask?(d.id?'•••••':''):d.id?fmt(d.amount):d.amount;
-  return `<input data-field="amount" aria-label="${esc(name)} 금액" inputmode="numeric" enterkeyhint="done" value="${esc(amount)}" placeholder="금액" autocomplete="off" ${mask?'disabled':''}>`;
+  const amount=mask?(d.id?'•••••':''):d.id?amountText(d.amount):d.amount;
+  return `<input data-field="amount" aria-label="${esc(name)} 금액" inputmode="numeric" enterkeyhint="done" value="${esc(amount)}" placeholder="금액" title="${d.id&&d.amount!==null&&!mask?esc(amount)+'원':'비워 두거나 미정을 입력할 수 있어요'}" autocomplete="off" ${mask?'disabled':''}>`;
 }
 function noteInput(d,name){
-  return `<div class="writing memocell"><textarea rows="1" data-field="note" aria-label="${esc(name)} 메모" maxlength="600" placeholder="${d.id?'':'메모'}" autocomplete="off" spellcheck="false">${esc(d.note)}</textarea></div>`;
+  return `<div class="writing memocell" title="${esc(d.note)}"><span class="cell-preview" aria-hidden="true">${esc(d.note)}</span><textarea rows="1" wrap="off" data-field="note" aria-label="${esc(name)} 메모" maxlength="600" placeholder="${d.id?'':'메모'}" autocomplete="off" spellcheck="false">${esc(d.note)}</textarea></div>`;
 }
 function rowAction(e,k){
   return e?ib('detail','Ellipsis',e.title+' 메모 및 관리',`data-id="${e.id}" aria-expanded="${detailDrafts.has(e.id)}"`,15)
@@ -227,7 +229,7 @@ function entryRow(k,e){
   const d=e||draft(k);
   const name=labels(k)+' '+(e?dayText(e.day)+' '+e.title:'새 행');
   const attr=e?`data-entry="${e.id}"`:`data-draft="${k}"`;
-  return `<div class="line ${e?'':'newline'} ${e?.highlight?'marked':''} ${e&&fmt(e.amount).length>9?'wideamount':''}" ${attr}>
+  return `<div class="line ${e?'':'newline'} ${e?.highlight?'marked':''} ${e&&amountText(e.amount).length>9?'wideamount':''}" ${attr}>
     ${rowHandle(e)}
     ${dayInput(d,name)}
     ${rowCheck(k,d,!e)}
@@ -239,6 +241,7 @@ function entryRow(k,e){
 }
 function detailRow(e) {
   return `<div class="editline" data-detail="${e.id}">
+    <strong class="detail-title">${esc(e.title)}</strong>
     <label>메모<textarea rows="2" data-field="note" aria-label="메모" maxlength="600" placeholder="메모 입력">${esc(e.note)}</textarea></label>
     <div class="detailmove">
       <label>분류<select data-field="cat" aria-label="분류 이동">${categoryOptions(e.cat)}</select></label>
@@ -252,13 +255,13 @@ function detailRow(e) {
 const paidCount=rows=>rows.length?`납부 ${rows.filter(e=>e.paid).length}/${rows.length}건`:'';
 function categoryTable(k){
   if(k==='flow')return flowTable();
-  const rows=orderedRows(k), fixed=k==='fixed';
-  const prev=fixed&&summary(offset(selected,-1)).fixed;
+  const rows=orderedRows(k), fixed=fixedCats.includes(k);
+  const canCopy=fixed&&rowsIn(offset(selected,-1)).some(e=>e.cat===k);
   return `<section class="sheet ${typeFor(k)}" data-cat="${k}" id="cat-${k}" aria-label="${labels(k)} 내역">
-    <h2>${fixed?'':sectionHandle(k)}${ic(cats[k][1],15)}${labels(k)}
+    <h2>${fixed?'':sectionHandle(k)}${ic(cats[k][1],15)}<span class="sheet-name">${labels(k)}</span>
       ${orderButton(k,rows)}
-      ${fixed?`<span id="paidcount">${paidCount(rows)}</span>
-        ${prev.length?`<button class="copyold" data-act="copy" title="지난달 고정지출 불러오기">${ic('Copy',13)}지난달 불러오기</button>`:''}`:''}
+      ${fixed?`<span class="paidcount">${paidCount(rows)}</span>
+        ${canCopy?`<button class="copyold" data-act="copy" data-val="${k}" title="지난달 ${labels(k)} 불러오기">${ic('Copy',13)}지난달</button>`:''}`:''}
       <span class="categoryTotal">${cash(sum(rows))}</span>
     </h2>
     <div class="line colnames"><span></span><span>날짜</span>${fixed?'<span>납부</span>':''}<span class="texthead">항목</span><span class="moneyhead">금액</span><span class="texthead">메모</span><span></span></div>
@@ -267,7 +270,7 @@ function categoryTable(k){
 }
 function board(){
   const layout=book.layout||defaultLayout;
-  return `<div class="priority">${flowTable()}${categoryTable('fixed')}</div>
+  return `<div class="priority">${flowTable()}${fixedCats.map(categoryTable).join('')}</div>
     <div class="boardbar"><h2>일반 수입 · 소비지출</h2>
       <span class="guidekeys">${ic('GripVertical',14)} 끌어서 이동 · 눌러서 분류 변경</span>
       <select aria-label="분류로 이동" class="mobilejump"><option value="">분류로 이동</option>${categoryOptions('')}</select>
@@ -331,10 +334,14 @@ function refreshSums() {
   if($('#comparison'))$('#comparison').innerHTML=comparisonMarkup();
   $('#savestate').innerHTML=startButton();
   $('#undo').disabled=!undoStack.length;
-  const {rows,fixed,flows}=summary();
+  const {rows,flows}=summary();
   $('#flowbadges').innerHTML=flowBadges(flows);
-  for(const k of orderKeys.slice(1))$(`#cat-${k} .categoryTotal`).textContent=cash(sum(rows.filter(e=>e.cat===k)));
-  $('#paidcount').textContent=paidCount(fixed);
+  for(const k of orderKeys.slice(1)){
+    const entries=rows.filter(e=>e.cat===k);
+    const table=$('#cat-'+k);
+    $('.categoryTotal',table).textContent=cash(sum(entries));
+    if(fixedCats.includes(k))$('.paidcount',table).textContent=paidCount(entries);
+  }
   if(!$('#area-list').contains(document.activeElement))refreshList();
   fillArea('report');
 }
@@ -390,7 +397,7 @@ function readEntry(parent){
   let day,amount;
   try{day=k==='quick'?+cell(parent,'day').value:parseDay(cell(parent,'day').value)}
   catch(e){focusField(cell(parent,'day'));throw e}
-  try{amount=parseWon(cell(parent,'amount').value)}
+  try{amount=parseEntryAmount(cell(parent,'amount').value)}
   catch(e){focusField(cell(parent,'amount'));throw e}
   return asSchedule({id:uid(),cat,type,month:selected,day,title,amount,note:cell(parent,'note')?.value.trim()||'',
     paid:type!=='fixed'||!!cell(parent,'paid')?.checked},cell(parent,'status')?.value);
@@ -471,8 +478,8 @@ async function changeCell(t,row){
     if(f==='note')val=t.value;
     if(f==='title'){val=t.value.trim();if(!val)throw Error('항목을 비울 수 없어요. 삭제하려면 더보기에서 삭제를 선택하세요.')}
     if(f==='amount'){
-      val=parseWon(t.value);
-      if(e.type==='flow'&&val<=0)throw Error('방향은 구분에서 선택하고 금액은 양수로 입력해 주세요.');
+      val=parseEntryAmount(t.value);
+      if(e.type==='flow'&&val!==null&&val<=0)throw Error('방향은 구분에서 선택하고 금액은 양수로 입력해 주세요.');
     }
     if(f==='paid')val=t.checked;
     if(e[f]!==val){
@@ -484,16 +491,20 @@ async function changeCell(t,row){
   if(f==='cat'||f==='status'){t.value=e[f];return}
   if(f==='paid')t.checked=val;
   else{
-    t.value=f==='day'?dayText(val):f==='amount'?fmt(val):val;
+    t.value=f==='day'?dayText(val):f==='amount'?amountText(val):val;
     t.defaultValue=t.value;
-    if(f==='amount')row.classList.toggle('wideamount',t.value.length>9);
+    if(f==='amount'){
+      row.classList.toggle('wideamount',t.value.length>9);
+      const sign=$('.sign',row);
+      if(sign)sign.style.visibility=val===null?'hidden':'';
+      t.title=val===null?'비워 두거나 미정을 입력할 수 있어요':t.value+'원';
+    }
+    if(f==='title'||f==='note')updateCellPreview(t);
     if(f==='note'){
       const panel=$(`[data-detail="${id}"]`);
       if(panel){cell(panel,'note').value=val;rememberInput(cell(panel,'note'))}
-      fitMemo(t);
     }
     if(f==='title'||f==='day'){
-      if(f==='title')fitMemo(t);
       const item=findEntry(id);
       refreshRowLabels(row,item);
       if(item.type==='flow')updateScheduleRow(row,item);
@@ -504,6 +515,8 @@ function refreshRowLabels(row,item){
   const prefix=labels(item.cat)+' '+dayText(item.day)+' '+item.title;
   for(const [key,label] of Object.entries({title:'항목',day:'날짜',amount:'금액',note:'메모',cat:'구분',status:'상태'}))cell(row,key)?.setAttribute('aria-label',prefix+' '+label);
   cell(row,'title').title=item.title;
+  const detailTitle=$('.detail-title',row.parentElement);
+  if(detailTitle)detailTitle.textContent=item.title;
   cell(row,'paid')?.setAttribute('aria-label',item.title+' 납부');
   const menu=$('[data-act=detail]',row);
   menu.title=item.title+' 메모 및 관리';
@@ -594,7 +607,8 @@ function rememberInput(t){
 }
 app.addEventListener('input',e=>{
   const t=e.target;
-  if(t.matches('.line textarea,textarea[data-piece]'))fitMemo(t);
+  if(t.matches('.line textarea'))updateCellPreview(t);
+  if(t.matches('textarea[data-piece]'))fitMemo(t);
   const typingDigit=e.inputType==='insertText'&&/^\d$/.test(e.data);
   const validMoney=/^-?(?:\d+|\d{1,3}(?:,\d{3})+)$/.test(t.value);
   if(!e.isComposing&&t.dataset.field==='amount'&&/^-?[\d,]+$/.test(t.value)&&(validMoney||typingDigit||e.inputType?.startsWith('delete'))){
@@ -630,7 +644,6 @@ app.addEventListener('change',async e=>{
 });
 app.addEventListener('focusin',e=>{
   const t=e.target;
-  if(t.matches('.line textarea'))fitMemo(t);
   if(!t.matches('input[data-field],.line textarea[data-field=title]')||t.type==='checkbox'||t.type==='month')return;
   if(t.dataset.field==='day')t.value=t.value.replace(/일|미정/g,'');
   if(t.closest('.line'))t.select();
@@ -638,7 +651,7 @@ app.addEventListener('focusin',e=>{
 app.addEventListener('focusout',e=>{
   const t=e.target;
   if(t.matches('.line textarea')){
-    fitMemo(t);
+    updateCellPreview(t);
     const row=t.closest('[data-entry]');
     if(row&&findEntry(row.dataset.entry)?.[t.dataset.field]!==t.value)commitOnce(t,()=>changeCell(t,row));
   }
@@ -698,23 +711,28 @@ app.addEventListener('paste',async e=>{
     if(mask)throw Error('먼저 금액 보기를 켜 주세요.');
     const k=zone.dataset.draft, cat=cell(zone,'cat')?.value||k;
     const day=k==='quick'?+cell(zone,'day').value:parseDay(cell(zone,'day').value);
-    const schedules=flowCats.includes(cat)?parseSchedulePaste(raw,selected):null;
-    const entries=schedules?missingFlows({entries:schedules},book):parseLedgerPaste(raw,selected,day).map(row=>
-      asSchedule({...row,id:uid(),month:selected,cat,type:typeFor(cat),paid:cat!=='fixed'},cell(zone,'status')?.value));
+    const schedules=flowCats.includes(cat)||cat==='subscription'?parseSchedulePaste(raw,selected):null;
+    const entries=schedules?missingSchedules(schedules,book):parseLedgerPaste(raw,selected,day).map(row=>
+      asSchedule({...row,id:uid(),month:selected,cat,type:typeFor(cat),paid:!fixedCats.includes(cat)},cell(zone,'status')?.value));
     if(!entries.length)throw Error('이미 있는 입출금 일정입니다.');
     await record(next=>{for(const entry of entries)next.entries.push(entry)});
-    redrawTables([cat]);
+    redrawTables(entries.map(e=>e.cat));
     announce(`${schedules?'입출금 일정':labels(cat)}에 ${entries.length}건 추가했어요${schedules?.length>entries.length?' · 중복 제외':''}`);
     focusField(k==='quick'?cell($('#quick'),'title'):$(`#cat-${tableKey(cat)} .newline [data-field=title]`));
   }catch(err){reportError(err)}
 });
+function updateCellPreview(t){
+  const preview=$('.cell-preview',t.parentElement);
+  preview.textContent=t.value;
+  t.parentElement.title=t.value;
+}
 function fitMemo(t){
   if(!t||!t.isConnected||t.tagName!=='TEXTAREA')return;
   t.style.height='auto';
   if(t.value)t.style.height=t.scrollHeight+'px';
 }
 function fitMemos(scope){
-  const all=Array.from(scope.querySelectorAll('.line textarea,textarea[data-piece]'));
+  const all=Array.from(scope.querySelectorAll('textarea[data-piece]'));
   for(const t of all)t.style.height='auto';
   const sizes=all.map(t=>t.value?t.scrollHeight:0);
   all.forEach((t,i)=>{if(sizes[i])t.style.height=sizes[i]+'px'});

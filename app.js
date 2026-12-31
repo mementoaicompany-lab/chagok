@@ -9,12 +9,12 @@ const days = m => new Date(+m.slice(0,4), +m.slice(5), 0).getDate();
 const offset = (m,n) => ym(new Date(+m.slice(0,4), +m.slice(5) - 1 + n, 1));
 const pretty = m => `${m.slice(0,4)}년 ${+m.slice(5)}월`;
 const fmt = n => n.toLocaleString('ko-KR');
-const won = n => `${fmt(n)}원`;
+const won = n => n === null ? '미정' : `${fmt(n)}원`;
 const uid = () => crypto.randomUUID();
 const esc = v => String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const ic = (name,size=18) => `<svg aria-hidden="true" class="icon" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">${symbols[name]||''}</svg>`;
 const ib = (a,i,title,attrs='',size=18) => `<button type="button" class="iconbtn" data-act="${a}" title="${esc(title)}" aria-label="${esc(title)}" ${attrs}>${ic(i,size)}</button>`;
-const sum = rows => rows.reduce((t,e)=>t+e.amount,0);
+const sum = rows => rows.reduce((t,e)=>t+(e.amount??0),0);
 const groupNames = {Work:['일','BriefcaseBusiness'], Body:['건강','Dumbbell'], Invest:['투자','Sprout'], Routine:['습관','RefreshCw'], Life:['생활','Flower2']};
 const cats = {
   home:['생필품','ShoppingBag','#8072da','#f1effe'],
@@ -29,9 +29,11 @@ const cats = {
   care:['건강·미용','HeartPulse','#db6d74','#ffedef'],
   other:['기타','Shapes','#818c99','#f0f3f5'],
   fixed:['고정지출','CalendarCheck','#54647c','#edf2f6'],
+  subscription:['구독서비스','RefreshCw','#6655a1','#eeebf9'],
   income:['수입','Wallet','#008767','#e5f8ef'],
 };
-const spending = Object.keys(cats).filter(k=>!['fixed','income'].includes(k));
+const fixedCats = ['fixed','subscription'];
+const spending = Object.keys(cats).filter(k=>k!=='income'&&!fixedCats.includes(k));
 const tile = k => `<span class="tile" style="--c:${cats[k][2]};--bg:${cats[k][3]}">${ic(cats[k][1],19)}</span>`;
 const emptyBook = () => ({version:1,entries:[],budgets:{},goals:[],balances:{}});
 const within = (n,min,max) => Number.isSafeInteger(n)&&n>=min&&n<=max;
@@ -55,12 +57,12 @@ function checked(book) {
     if(!v) bad();
     const {id,month,day,type,cat,title,amount,note,paid}=v;
     if (!validId(id)||ids.has(id)||!validMonth(month)||!within(day,0,days(month))||
-        !(type==='flow'?flowCats.includes(cat):type==='expense'?spending.includes(cat):['fixed','income'].includes(type)&&cat===type)||
-        !safeText(title)||!title.trim()||!within(amount,-limit,limit)||!safeText(note,600)||typeof paid!=='boolean') bad();
+        (!Object.hasOwn(cats,cat)||typeFor(cat)!==type)||
+        !safeText(title)||!title.trim()||(amount!==null&&!within(amount,-limit,limit))||!safeText(note,600)||typeof paid!=='boolean') bad();
     ids.add(id);
     const item={id,month,day,type,cat,title,amount,note,paid};
     if(type==='flow'){
-      if(!flowCats.includes(cat)||!flowStates.includes(v.status)||amount<=0||paid!==(v.status==='done'))bad();
+      if(!flowCats.includes(cat)||!flowStates.includes(v.status)||(amount!==null&&amount<=0)||paid!==(v.status==='done'))bad();
       item.status=v.status;
     }
     if(v.highlight===true)item.highlight=true;
@@ -161,13 +163,14 @@ function summary(m=selected) {
   const total=sum(fixed)+sum(expense);
   return {rows,fixed,expense,income,total,flows:flowSummary(rows),budget:book.budgets[m]||0};
 }
-const cash = n=>mask?'•••••원':won(n);
+const cash = n=>n===null?'미정':mask?'•••••원':won(n);
 const brand = () => `<button class="brand" data-act="page" data-val="month" aria-label="차곡 첫 화면"><img src="./mark.svg" alt="" width="33" height="33">차곡</button>`;
 function series(m) {
   const arr=Array(days(m)).fill(0);
   let unknown=0;
   for(const e of rowsIn(m)) {
     if(e.type==='income'||e.type==='flow'||(e.type==='fixed'&&!e.paid)) continue;
+    if(e.amount===null)continue;
     if(!e.day) {unknown++;continue}
     arr[e.day-1]+=e.amount;
   }
@@ -237,9 +240,9 @@ function listPage() {
   return `<section class="panel listpanel">
     <div class="listh"><button class="btn small" data-act="export" data-val="list">검색 결과 CSV</button><label class="search">${ic('Search',17)}<input type="search" id="query" value="${esc(query)}" placeholder="항목, 메모 검색" aria-label="항목, 메모 검색"></label></div>
     <div class="listtools"><div class="filters">
-    ${[['all','전체'],['expense','소비지출'],['fixed','고정지출'],['income','일반 수입'],['flow','입출금 일정']].map(([v,t])=>`<button class="${filter===v?'selected':''}" data-act="filter" data-val="${v}">${t}</button>`).join('')}</div>
+    ${[['all','전체'],['expense','소비지출'],['fixed','고정지출·구독'],['income','일반 수입'],['flow','입출금 일정']].map(([v,t])=>`<button class="${filter===v?'selected':''}" data-act="filter" data-val="${v}">${t}</button>`).join('')}</div>
     <div class="inline">
-    <select aria-label="카테고리 선택" id="filtercat" class="inputmini"><option value="all">모든 분류</option>${[...flowCats,...spending].map(k=>`<option ${filter===k?'selected':''} value="${k}">${cats[k][0]}</option>`).join('')}</select>
+    <select aria-label="카테고리 선택" id="filtercat" class="inputmini"><option value="all">모든 분류</option>${[...flowCats,'subscription',...spending].map(k=>`<option ${filter===k?'selected':''} value="${k}">${cats[k][0]}</option>`).join('')}</select>
     <select aria-label="조회 기간" id="period" class="inputmini"><option value="month">${pretty(selected)}</option><option value="all" ${allMonths?'selected':''}>전체 기간</option></select></div></div>
     <div id="results">${results()}</div>
   </section>`;
@@ -273,7 +276,7 @@ function yearPage() {
   return `<section class="panel annual"><button class="btn small" data-act="export" data-val="year">연간 CSV</button><div class="totals">
     ${[['일반 수입',income],['생활비',spent],['월세 입금 완료',sum(list.flatMap(r=>r.flows.rent.done))],['대출 출금 완료',sum(list.flatMap(r=>r.flows.loan.done))],['수입 − 생활비 + 월세 − 대출',net]].map(([l,v])=>`<div>${l}<b>${cash(v)}</b></div>`).join('')}
   </div>
-  <div class="yearrow tableheader"><span>월</span><span>일반 수입</span><span>월세 입금</span><span>대출 출금</span><span>생활비</span><span class="yearpart">고정지출</span><span class="yearpart">소비지출</span><span class="comparison">생활비 비교</span></div>
+  <div class="yearrow tableheader"><span>월</span><span>일반 수입</span><span>월세 입금</span><span>대출 출금</span><span>생활비</span><span class="yearpart" title="구독서비스 포함">고정지출</span><span class="yearpart">소비지출</span><span class="comparison">생활비 비교</span></div>
   ${list.map(r=>`<button class="yearrow" data-act="pick" data-val="${r.m}">
     <b>${+r.m.slice(5)}월</b><span>${cash(r.income)}</span><span>${cash(sum(r.flows.rent.done))}</span><span>${cash(sum(r.flows.loan.done))}</span>
     <strong>${cash(r.total)}</strong><span class="yearpart">${cash(sum(r.fixed))}</span><span class="yearpart">${cash(sum(r.expense))}</span><span class="track comparison"><i style="width:${mask?0:Math.max(0,r.total/max*100)}%"></i></span>${ic('ChevronRight',16)}
@@ -313,16 +316,18 @@ function dayOptions(m,day){
   return `<option value="0" ${day===0?'selected':''}>미정</option>`+
     Array.from({length:days(m)},(_,i)=>`<option value="${i+1}" ${i+1===Math.min(days(m),day)?'selected':''}>${i+1}일</option>`).join('');
 }
-function copyFixed(){
-  const prev=summary(offset(selected,-1)).fixed, existing=summary().fixed;
+function copyFixed(cat='fixed'){
+  const name=labels(cat);
+  const prev=rowsIn(offset(selected,-1)).filter(e=>e.cat===cat);
+  const existing=rowsIn().filter(e=>e.cat===cat);
   const candidates=prev.filter(e=>!existing.some(x=>x.title===e.title));
-  if(!candidates.length)return tell('가져올 새 고정지출이 없어요.');
-  modal('지난달 고정지출 불러오기',`<p>같은 이름의 항목은 제외했어요. 선택한 항목은 납부 전 상태로 등록됩니다.</p>
+  if(!candidates.length)return tell(`가져올 새 ${name} 항목이 없어요.`);
+  modal(`지난달 ${name} 불러오기`,`<p>같은 이름의 항목은 제외했어요. 선택한 항목은 납부 전 상태로 등록됩니다.</p>
     ${candidates.map(e=>`<label class="check copyrow"><input type="checkbox" name="copy" value="${e.id}" checked>${esc(e.title)}<b>${cash(e.amount)}</b></label>`).join('')}`,
     '불러오기',async f=>{
       const ids=f.getAll('copy');
       if(!ids.length)throw Error('가져올 항목을 선택해 주세요.');
-      await change(next=>candidates.filter(e=>ids.includes(e.id)).forEach(e=>next.entries.push({...e,id:uid(),month:selected,day:Math.min(days(selected),e.day),note:'',paid:false})),'고정지출을 불러왔어요');
+      await change(next=>candidates.filter(e=>ids.includes(e.id)).forEach(e=>next.entries.push({...e,id:uid(),month:selected,day:Math.min(days(selected),e.day),note:'',paid:false})),`${name} 내역을 불러왔어요`);
     });
 }
 
@@ -484,7 +489,7 @@ function csv(){
   const rows=exportScope==='list'?filtered():year?book.entries.filter(e=>e.month.startsWith(selected.slice(0,4))):rowsIn();
   if(!rows.length)throw Error('내보낼 내역이 없습니다.');
   const lines=[['월','일','구분','분류','항목','금액(원)','상태','메모'],...rows.map(e=>[
-    e.month,e.day||'미정',{expense:'소비지출',fixed:'고정지출',income:'일반 수입',flow:'입출금 일정'}[e.type],cats[e.cat][0],e.title,signedValue(e),e.type==='flow'?stateLabel(e):e.type==='fixed'?(e.paid?'납부 완료':'납부 미확인'):'',e.note])];
+    e.month,e.day||'미정',{expense:'소비지출',fixed:'고정지출',income:'일반 수입',flow:'입출금 일정'}[e.type],cats[e.cat][0],e.title,signedValue(e)??'미정',e.type==='flow'?stateLabel(e):e.type==='fixed'?(e.paid?'납부 완료':'납부 미확인'):'',e.note])];
   const cell=v=>typeof v==='number'?String(v):`"${String(v).replace(/^[\s]*[=+\-@\t\r]/,s=>"'"+s).replace(/"/g,'""')}"`;
   const suffix=exportScope==='list'&&allMonths?'전체':year?selected.slice(0,4):selected;
   download('\uFEFF'+lines.map(r=>r.map(cell).join(',')).join('\r\n'),`차곡-${suffix}${demo?'-예시':''}.csv`,'text/csv;charset=utf-8');
@@ -506,14 +511,14 @@ async function action(a,v,id){
     case 'filter':filter=v;showCount=60;refreshList();break;
     case 'clearfilter':resetFilter();refreshList();break;
     case 'more':showCount+=60;$('#results').innerHTML=results();break;
-    case 'copy':copyFixed();break;
+    case 'copy':copyFixed(v);break;
     case 'copyFlow':copyFlow();break;
     case 'swapImport':replaceImported?.();break;
     case 'keep':newBook(personalDraft(),null,[],true);break;
     case 'explain':{
       const {unknown}=series(selected);
       modal('금액 계산 기준',`<div class="guide"><b>월세와 대출</b><p>입금 완료한 월세에서 출금 완료한 대출금을 빼서 차액을 구합니다. 미수·미납과 아직 확인하지 않은 일정은 각각 받을 돈과 나갈 돈으로 표시합니다. 날짜가 지나도 자동으로 완료되지 않아요.</p>
-      <b>생활비와 예산</b><p>소비지출과 납부 전 항목을 포함한 고정지출의 합입니다. 일반 수입과 생활비는 입출금 일정과 별도로 계산합니다. 카드대금은 소비 내역에 다시 더하지 않습니다.</p>
+      <b>생활비와 예산</b><p>소비지출, 고정지출, 구독서비스의 합입니다. 예정 금액도 더하며 미정 금액은 합계와 추이에서 제외합니다. 일반 수입과 생활비는 입출금 일정과 별도로 계산합니다. 카드대금은 소비 내역에 다시 더하지 않습니다.</p>
       <b>생활비 누적 추이</b><p>소비지출과 납부한 고정비를 날짜별로 더합니다. 이번 달은 오늘까지 표시합니다. ${unknown?`날짜 미정 ${unknown}건은 그래프에서 제외했어요.`:''}</p></div>`);
       break;
     }

@@ -12,6 +12,11 @@ function parseWon(text) {
   return amount;
 }
 
+function parseEntryAmount(text){
+  const value = String(text ?? '').trim();
+  return value === '' || value === '미정' ? null : parseWon(value);
+}
+
 // Parse the entire clipboard before the caller saves anything. Google Sheets
 // quotes cells containing tabs/newlines and doubles literal quotation marks.
 function parseLedgerPaste(raw, month, defaultDay = 0) {
@@ -46,7 +51,7 @@ function parseLedgerPaste(raw, month, defaultDay = 0) {
   if (!lines.length) throw Error('붙여넣을 거래 내역을 선택해 주세요.');
 
   function amountCell(s) {
-    try { parseWon(s); return true; } catch { return false; }
+    try { if (!s) return false; parseEntryAmount(s); return true; } catch { return false; }
   }
   return lines.map(({start, cells}) => {
     try {
@@ -61,7 +66,7 @@ function parseLedgerPaste(raw, month, defaultDay = 0) {
         const a = cells[fields.length], b = cells[fields.length + 1];
         const first = amountCell(a), second = amountCell(b);
         if (first && second) throw Error('항목과 금액이 모두 숫자입니다. 열 이름을 포함해서 복사해 주세요.');
-        if (!first && !second) parseWon(b);
+        if (!first && !second && b) parseEntryAmount(b);
         fields.push(...(first ? ['amount','title'] : ['title','amount']));
         if (cells.length === 4) fields.push('note');
       }
@@ -70,7 +75,7 @@ function parseLedgerPaste(raw, month, defaultDay = 0) {
       if (!title || title.length > 180) throw Error('항목은 1자 이상 180자 이하로 입력해 주세요.');
       if (note.length > 600) throw Error('메모는 600자까지 입력할 수 있어요.');
       const day = fields.includes('day') ? dayOf(field('day')) : Number(defaultDay) === 0 ? 0 : dayOf(String(defaultDay));
-      return {day, title, amount:parseWon(field('amount')), note};
+      return {day, title, amount:parseEntryAmount(field('amount')), note};
     } catch (e) {
       throw Error(start + '행에서 확인해 주세요. ' + e.message);
     }
