@@ -112,7 +112,7 @@ function overview(){
 }
 function quickEntry(){
   const d=draft('quick'),flow=flowCats.includes(d.cat);
-  return `<form id="quick" class="quick ${flow?'scheduled':''}" autocomplete="off" data-draft="quick">
+  return `<form id="quick" class="quick ${flow?'scheduled':''} ${isInflow(d.cat)?'inflow':''}" autocomplete="off" data-draft="quick">
     <div class="quick-part quick-first"><b>${ic('Pencil',14)}빠른 입력</b>
     <label class="choose daypick">${ic('CalendarDays',14)}<select data-field="day" aria-label="빠른 입력 날짜">${dayOptions(selected,d.day)}</select>${ic('ChevronDown',12)}</label>
     <label class="choose catpick"><select data-field="cat" aria-label="빠른 입력 분류">${categoryOptions(d.cat)}</select>${ic('ChevronDown',12)}</label>
@@ -583,6 +583,7 @@ function rememberInput(t){
       quickCat=t.value;
       const active=flowCats.includes(t.value);
       area.classList.toggle('scheduled',active);
+      area.classList.toggle('inflow',isInflow(t.value));
       $('.statepick',area).hidden=!active;
       cell(area,'status').innerHTML=statusOptions(quickCat,draft(k).status);
     }

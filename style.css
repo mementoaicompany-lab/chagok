@@ -332,8 +332,26 @@ button.metric:hover{background:#edf6f3}
 .flow [data-status=late] .flowstate{color:#a13216}
 .flow [data-status=late] .flowstate select{background:#ffdfad;font-weight:680}
 .flow .attention [data-field=note]{color:#604e25}
-.flow .past .flowstate select{color:#8b5011;background:#ffefd4}
+.flow .past .flowstate select{background:#ffefd4}
 .flow .past [data-field=day]{color:#935011;font-weight:610}
+.priority .colnames span,
+.priority .line[data-entry] :is([data-field=cat],[data-field=status],[data-field=note]){
+  font-weight:620
+}
+.priority .line[data-entry] :is([data-field=day],[data-field=title],[data-field=amount]){
+  font-weight:700
+}
+.flowstate:has(option[value=planned]:checked),
+.quick.scheduled .statepick:has(option[value=planned]:checked){
+  color:#24538c
+}
+.inflow .flowstate:has(option[value=planned]:checked),
+.quick.inflow .statepick:has(option[value=planned]:checked){
+  color:#a92135
+}
+.flow .inflow:not(.past,.attention) .flowstate select:has(option[value=planned]:checked){
+  background:#fbe9ec
+}
 .line.marked,.line.marked:hover{background:#fff7cc}
 .editline .markrow{display:flex;align-items:center;gap:4px;cursor:pointer;color:#78531b}
 .editline .markrow input{accent-color:#a5670d;width:15px;height:15px}
