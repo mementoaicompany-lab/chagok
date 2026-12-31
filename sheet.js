@@ -2,8 +2,9 @@
 
 // Schedule and fixed bills stay at the top. Other groups can trade positions.
 const defaultLayout=['home','coffee','dining','income','food','transport','hobby','learning','care','event','social','other'];
-const orderKeys=['flow',...fixedCats,...defaultLayout];
-const tableKey=cat=>flowCats.includes(cat)?'flow':cat;
+const categoryKeys=[...fixedCats,...defaultLayout];
+const orderKeys=[...flowTableKeys,...categoryKeys];
+const tableKey=cat=>flowTableKeys.find(key=>flowGroups[key].cats.includes(cat))||cat;
 const drafts=new Map(), detailDrafts=new Map(), undoStack=[];
 let activeArea='', quickMemoOpen=false;
 let writes=Promise.resolve(), outstanding=0, exportScope='month', quickCat='dining';
@@ -12,7 +13,7 @@ const defaultDay=()=>selected===current?today.getDate():1;
 const draftKey=k=>`${selected}/${k}`;
 function draft(k){
   const key=draftKey(k);
-  if(!drafts.has(key))drafts.set(key,{day:defaultDay(),endDate:null,title:'',amount:'',note:'',paid:false,status:'planned',cat:k==='quick'?quickCat:k==='flow'?'rent':k});
+  if(!drafts.has(key))drafts.set(key,{day:defaultDay(),endDate:null,title:'',amount:'',note:'',paid:false,status:'planned',cat:k==='quick'?quickCat:flowGroups[k]?.cats[0]||k});
   return drafts.get(key);
 }
 function hasDrafts(){
@@ -58,7 +59,7 @@ function record(fn,undo=false) {
   return op;
 }
 function labels(k){
-  return k==='flow'?'입출금 일정':k==='income'?'일반 수입':cats[k][0];
+  return flowGroups[k]?.title||(k==='income'?'일반 수입':cats[k][0]);
 }
 function categoryOptions(cat) {
   return `<optgroup label="입출금 일정">${flowOptions(cat)}</optgroup>
@@ -278,7 +279,7 @@ function detailRow(e) {
 }
 const paidCount=rows=>rows.length?`납부 ${rows.filter(e=>e.paid).length}/${rows.length}건`:'';
 function categoryTable(k){
-  if(k==='flow')return flowTable();
+  if(flowTableKeys.includes(k))return flowTable(k);
   const rows=orderedRows(k), fixed=fixedCats.includes(k);
   const canCopy=fixed&&rowsIn(offset(selected,-1)).some(e=>e.cat===k);
   return `<section class="sheet ${typeFor(k)}" data-cat="${k}" id="cat-${k}" aria-label="${labels(k)} 내역">
@@ -294,7 +295,7 @@ function categoryTable(k){
 }
 function board(){
   const layout=book.layout||defaultLayout;
-  return `<div class="priority">${flowTable()}</div>
+  return `<div class="priority schedule-grid">${flowTableKeys.map(flowTable).join('')}</div>
     <div class="priority">${fixedCats.map(categoryTable).join('')}</div>
     <div class="boardbar">
       <span class="guidekeys">${ic('GripVertical',14)} 끌어서 이동 · 눌러서 분류 변경</span>
@@ -360,9 +361,12 @@ function go(m=selected) {
 function refreshSums() {
   $('#overview').innerHTML=overview();
   $('#savestate').innerHTML=startButton();
-  const {rows,flows}=summary();
-  $('#flowbadges').innerHTML=flowBadges(flows);
-  for(const k of orderKeys.slice(1)){
+  const rows=rowsIn();
+  for(const key of flowTableKeys){
+    const schedules=rows.filter(e=>tableKey(e.cat)===key);
+    $(`#cat-${key} .flowbadges`).innerHTML=flowBadges(schedules);
+  }
+  for(const k of categoryKeys){
     const entries=rows.filter(e=>e.cat===k);
     const table=$('#cat-'+k);
     $('.categoryTotal',table).textContent=cash(sum(entries));
@@ -388,11 +392,12 @@ function focusField(node,scroll=false) {
 function jump(k) {
   if(k==='expense')k=(book.layout||defaultLayout).find(v=>v!=='income');
   if(flowCats.includes(k)){
-    const row=$(`#cat-flow [data-kind="${k}"][data-entry]`);
+    const key=tableKey(k);
+    const row=$(`#cat-${key} [data-kind="${k}"][data-entry]`);
     if(row){focusField(cell(row,'title'),true);return}
-    const fresh=$('#cat-flow .newline');
+    const fresh=$(`#cat-${key} .newline`);
     cell(fresh,'cat').value=k;rememberInput(cell(fresh,'cat'));
-    k='flow';
+    k=key;
   }
   focusField($(`#cat-${k} .newline [data-field=title]`),true);
 }
@@ -508,9 +513,10 @@ async function changeCell(t,row){
         if(f==='cat')convertEntry(item,value);
         else Object.assign(item,asSchedule(item,value));
       });
-      if(e.paid!==findEntry(id).paid)return refreshPaymentRow(id,t);
-      updateScheduleRow(row,findEntry(id));
-      refreshRowLabels(row,findEntry(id));
+      const updated=findEntry(id);
+      if(e.paid!==updated.paid||tableKey(e.cat)!==tableKey(updated.cat))return refreshEntryRow(id,t,e.cat);
+      updateScheduleRow(row,updated);
+      refreshRowLabels(row,updated);
       refreshSums();return;
     }
     if(f==='day')val=parseDay(t.value,e.month);
@@ -524,7 +530,7 @@ async function changeCell(t,row){
     if(f==='paid')val=t.checked;
     if(e[f]!==val){
       await record(next=>{findEntry(id,next)[f]=val});
-      if(f==='paid')return refreshPaymentRow(id,t);
+      if(f==='paid')return refreshEntryRow(id,t,e.cat);
       refreshSums();
     }
   }catch(err){reportError(err);val=e[f]}
@@ -649,7 +655,7 @@ function rememberInput(t){
       endDate.disabled=!subscription;
       cell(area,'status').innerHTML=statusOptions(quickCat,draft(k).status);
     }
-    if(f==='cat'&&k==='flow')updateScheduleRow(area,draft(k));
+    if(f==='cat'&&flowTableKeys.includes(k))updateScheduleRow(area,draft(k));
   }
   const g=t.closest('[data-addgoal]');
   if(g&&t.matches('input'))draft('goal-'+g.dataset.addgoal).title=t.value;
@@ -806,10 +812,10 @@ function priorityRows(key,rows,render){
     </div>
     ${filledRows(done,render,'settled')}`;
 }
-function refreshPaymentRow(id,control){
+function refreshEntryRow(id,control,previousCat){
   const item=findEntry(id);
   const restore=control===document.activeElement;
-  redrawTables([item.cat]);
+  redrawTables([previousCat,item.cat]);
   const row=$(`[data-entry="${id}"]`);
   if(restore&&row)cell(row,control.dataset.field)?.focus({preventScroll:true});
   if(row&&restore)row.scrollIntoView({block:'nearest'});

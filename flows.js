@@ -11,6 +11,11 @@ const flowTypes={
 };
 Object.assign(cats,flowTypes);
 const flowCats=Object.keys(flowTypes), flowStates=['planned','done','late','check'];
+const flowGroups={
+  flow:{title:'월세 · 대출금',cats:['rent','loan']},
+  'flow-other':{title:'기타 입출금',cats:['card','collect','pay']}
+};
+const flowTableKeys=Object.keys(flowGroups);
 const isInflow=k=>k==='rent'||k==='collect';
 const signedValue=e=>e.amount!==null&&e.type==='flow'&&!isInflow(e.cat)?-e.amount:e.amount;
 const stateLabel=({cat,status})=>({
@@ -34,8 +39,8 @@ function flowSummary(items){
 function statusOptions(cat,status){
   return flowStates.map(k=>`<option value="${k}" ${status===k?'selected':''}>${stateLabel({cat,status:k})}</option>`).join('');
 }
-function flowOptions(cat){
-  return flowCats.map(k=>`<option value="${k}" ${cat===k?'selected':''}>${cats[k][0]}</option>`).join('');
+function flowOptions(cat,choices=flowCats){
+  return choices.map(k=>`<option value="${k}" ${cat===k?'selected':''}>${cats[k][0]}</option>`).join('');
 }
 function asSchedule(e,status='planned'){
   if(!flowCats.includes(e.cat))return e;
@@ -53,47 +58,47 @@ function updateScheduleRow(row,e){
   status.title=pastDue(e)?'예정일이 지났어요. 실제 입출금 여부를 확인해 주세요.':stateLabel(e);
   $('.sign',row).textContent=mask?'':isInflow(e.cat)?'+':'−';
 }
-function flowRow(e){
-  const adding=!e, d=e||draft('flow'), k=d.cat;
-  const name=adding?'새 입출금 일정':`${labels(k)} ${dayText(e.day)} ${e.title}`;
-  const attr=adding?'data-draft="flow"':`data-entry="${e.id}"`;
+function flowRow(key,e){
+  const adding=!e, d=e||draft(key), k=d.cat;
+  const name=adding?`${labels(key)} 새 일정`:`${labels(k)} ${dayText(e.day)} ${e.title}`;
+  const attr=adding?`data-draft="${key}"`:`data-entry="${e.id}"`;
   return `<div class="line ${adding?'newline':''} ${isInflow(k)?'inflow':''} ${e&&attention(e)?'attention':''} ${e&&pastDue(e)?'past':''}" ${attr} data-kind="${k}" data-status="${d.status}">
     ${rowHandle(e)}
     ${dayInput(d,name)}
-    <label class="pick flowtype"><select data-field="cat" aria-label="${esc(name)} 구분">${flowOptions(k)}</select>${ic('ChevronDown',11)}</label>
+    <label class="pick flowtype"><select data-field="cat" aria-label="${esc(name)} 구분">${flowOptions(k,adding?flowGroups[key].cats:flowCats)}</select>${ic('ChevronDown',11)}</label>
     ${titleInput(d,name,'항목 추가')}
     <label class="flowmoney"><span class="sign" ${e?.amount===null?'style="visibility:hidden"':''}>${mask?'':isInflow(k)?'+':'−'}</span>${amountInput(d,name)}</label>
     <label class="pick flowstate"><select data-field="status" aria-label="${esc(name)} 상태" title="${e&&pastDue(e)?'예정일이 지났어요. 실제 입출금 여부를 확인해 주세요.':stateLabel(d)}">${statusOptions(k,d.status)}</select>${ic('ChevronDown',11)}</label>
     ${noteInput(d,name)}
-    ${rowAction(e,'flow')}
+    ${rowAction(e,key)}
   </div>${extraDetails(e)}`;
 }
-function flowBadges(f){
-  if(!f.rows.length)return '';
-  const due=f.late;
-  return `<span class="flowcount">${f.rows.filter(e=>e.paid).length}/${f.rows.length}건 완료</span>
+function flowBadges(rows){
+  if(!rows.length)return '';
+  const due=rows.filter(e=>e.status==='late');
+  return `<span class="flowcount">${rows.filter(e=>e.paid).length}/${rows.length}건 완료</span>
     ${due.length?`<span class="duecount">${due.some(e=>isInflow(e.cat))?'미수':''}${due.some(e=>isInflow(e.cat))&&due.some(e=>!isInflow(e.cat))?'·':''}${due.some(e=>!isInflow(e.cat))?'미납':''} ${due.length}건</span>`:''}`;
 }
-function flowTable(){
-  const f=summary().flows, prev=summary(offset(selected,-1)).flows;
-  const rows=orderedRows('flow');
-  const copy=prev.rows.some(e=>['rent','loan'].includes(e.cat));
-  return `<section class="sheet flow" id="cat-flow" data-cat="flow" aria-label="월세와 대출 입출금 일정">
-    <h2>${ic('CalendarClock',16)}<span class="sheet-name">입출금 일정</span> <span id="flowbadges">${flowBadges(f)}</span>
+function flowTable(key){
+  const rows=orderedRows(key), primary=key==='flow';
+  const title=labels(key);
+  const copy=primary&&rowsIn(offset(selected,-1)).some(e=>flowGroups.flow.cats.includes(e.cat));
+  return `<section class="sheet flow" id="cat-${key}" data-cat="${key}" aria-label="${title} 일정">
+    <h2>${ic('CalendarClock',16)}<span class="sheet-name">${title}</span><span class="flowbadges">${flowBadges(rows)}</span>
       <span class="sheetops">
-        ${orderButton('flow',rows)}
-        ${!demo&&!book.entries.some(e=>e.type==='flow')?`<button class="copyold" data-act="import">${ic('FolderOpen',13)}일정 가져오기</button>`:''}
+        ${orderButton(key,rows)}
+        ${primary&&!demo&&!book.entries.some(e=>e.type==='flow')?`<button class="copyold" data-act="import">${ic('FolderOpen',13)}일정 가져오기</button>`:''}
         ${copy?`<button class="copyold" data-act="copyFlow" title="지난달 월세와 대출 불러오기">${ic('Copy',13)}지난달</button>`:''}
       </span></h2>
-    <div class="line colnames"><span></span><span>날짜</span><span>구분</span><span class="texthead schedulehead"><b>건물명 ·&nbsp;</b>항목</span><span class="moneyhead">금액</span><span>상태</span><span class="texthead">메모</span><span></span></div>
-    ${priorityRows('flow',rows,flowRow)}
+    <div class="line colnames"><span></span><span>날짜</span><span>구분</span><span class="texthead schedulehead">${primary?'<b>건물명 ·&nbsp;</b>':''}항목</span><span class="moneyhead">금액</span><span>상태</span><span class="texthead">메모</span><span></span></div>
+    ${priorityRows(key,rows,e=>flowRow(key,e))}
   </section>`;
 }
 function copyFlow(){
   const prev=summary(offset(selected,-1)).flows.rows;
   const existing=summary().flows.rows;
   const candidates=[];
-  for(const e of prev.filter(e=>['rent','loan'].includes(e.cat)).sort((a,b)=>Number(a.status==='late')-Number(b.status==='late'))){
+  for(const e of prev.filter(e=>flowGroups.flow.cats.includes(e.cat)).sort((a,b)=>Number(a.status==='late')-Number(b.status==='late'))){
     if([...existing,...candidates].some(x=>x.cat===e.cat&&x.title===e.title))continue;
     candidates.push(e);
   }
@@ -154,7 +159,7 @@ function reviewImport(incoming,key=null,notes=[]){
         if(leases.length)(next.leases??=[]).push(...leases);
       });
       closeDialog();
-      redrawTables(['flow']);
+      redrawTables(flowTableKeys);
       announce(count||leases.length?'누락된 기록을 추가했어요. 자산·대출 현황을 펼쳐 확인하세요.':`입출금 일정 ${fmt(add.length)}건을 추가했어요`);
     });
 }

@@ -7,7 +7,7 @@ function orderedRows(key,source=book){
     .sort((a,b)=>(canSettle(a)?Number(a.paid)-Number(b.paid):0)||
       (a.rank??Infinity)-(b.rank??Infinity)||
       (key==='subscription'?(a.endDate||'9999').localeCompare(b.endDate||'9999'):
-        key==='flow'?a.day-b.day:(a.day||32)-(b.day||32)));
+        flowTableKeys.includes(key)?a.day-b.day:(a.day||32)-(b.day||32)));
 }
 function orderButton(key,rows){
   return rows.some(e=>e.rank!==undefined)?ib('dateOrder','ArrowDownWideNarrow',key==='subscription'?'종료일순으로 정렬':'날짜순으로 정렬',`data-val="${key}"`,14):'';
@@ -21,6 +21,7 @@ function sectionHandle(k){
 }
 function convertEntry(e,cat){
   if(e.cat===cat)return;
+  const changesTable=tableKey(e.cat)!==tableKey(cat);
   const was=e.type;
   const next=typeFor(cat);
   if(next==='flow'){
@@ -32,7 +33,7 @@ function convertEntry(e,cat){
     delete e.status;
     Object.assign(e,{cat,type:next});
   }
-  if(was!=='flow'||next!=='flow')delete e.rank;
+  if(changesTable)delete e.rank;
 }
 function markMoved(node,focus){
   if(!node)return;
@@ -209,7 +210,7 @@ function pointDestination(){
     drag.target={key};return;
   }
   if(!item)return;
-  const cat=key!=='flow'?key:item.type==='flow'?item.cat:(line?.dataset.kind||draft('flow').cat);
+  const cat=flowTableKeys.includes(key)?(same?item.cat:line?.dataset.kind||draft(key).cat):key;
   ghost.textContent=`${item.title} → ${labels(cat)}`;
   const lines=Array.from(table.querySelectorAll('[data-entry]')).filter(el=>el.dataset.entry!==id);
   if(line?.dataset.entry===id)return;

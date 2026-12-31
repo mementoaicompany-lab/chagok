@@ -218,7 +218,7 @@ header{position:sticky;top:0;z-index:8;background:white;border-color:var(--outli
 .tools{gap:4px;margin-inline-start:auto}
 .tools .iconbtn{color:#52616b;width:29px;height:30px}
 .tools .icon{max-width:17px}
-#savestate,.saved,.example,#budgetedit,#budgetedit label,.choose,.qamount,.boardbar,.guidekeys,.editbuttons,.detailmove,.sheetops,#flowbadges,.movehead,.step{display:flex;align-items:center}
+#savestate,.saved,.example,#budgetedit,#budgetedit label,.choose,.qamount,.boardbar,.guidekeys,.editbuttons,.detailmove,.sheetops,.flowbadges,.movehead,.step{display:flex;align-items:center}
 .copyold{font-size:12px;color:#475963;font-weight:550;gap:5px;white-space:nowrap;min-height:25px}
 .copyold:hover{color:var(--green)}
 #savestate{gap:8px;margin-right:6px}
@@ -263,7 +263,7 @@ header{position:sticky;top:0;z-index:8;background:white;border-color:var(--outli
 .sheetops{gap:8px;margin-left:auto}
 .copyold{color:inherit;font-size:11.5px;gap:4px;font-weight:530;padding:0 3px;border-radius:4px}
 .copyold:hover{background:#ffffff77}
-#flowbadges,.paidcount{gap:8px;margin-left:2px;font-size:11.5px;font-weight:530;color:#fff}
+.flowbadges,.paidcount{gap:8px;margin-left:2px;font-size:11.5px;font-weight:530;color:#fff}
 .duecount{font-weight:675;color:#633c0a;background:#ffe49a;padding:2px 5px;border-radius:4px}
 .sheet h2 button.iconbtn{width:22px;height:24px}
 .sheet h2 .iconbtn:hover{background:#ffffff99}
@@ -482,7 +482,7 @@ input,button,textarea,select,.sheet,.supplement{scroll-margin-top:68px;scroll-ma
   .line textarea{padding:6px 5px}
   .flow .line>input,.flowtype,.flowmoney{border-color:#7f8c951f}
   .copyold{font-size:11px;min-height:28px}
-  #flowbadges,.paidcount{font-size:11px;gap:4px}
+  .flowbadges,.paidcount{font-size:11px;gap:4px}
   .sheet.fixed h2,.sheet.flow h2{padding-inline:8px}
   .moveoptions button,.step button{min-height:37px}
   .line>input:focus,.line textarea:focus,.line textarea[data-field=title]:focus,.flowmoney input:focus,.quick input:focus,.goal input:focus,.modalbody input:not([type=checkbox]),.modalbody textarea,.modalbody select,.editline :is(input,textarea,select):focus{font-size:16px}
@@ -561,6 +561,10 @@ html{scroll-padding-block-start:57px}
 .quick>input,.quick .choose,.quick .qamount{background:white}
 .priority,#groups{--across:2;align-items:stretch}
 #board>.priority+.priority{margin-block-start:var(--gutter)}
+@media(max-width:940px){
+  .schedule-grid{--across:1;grid-template-columns:minmax(0,1fr)}
+  .schedule-grid .sheet h2{flex-wrap:wrap;row-gap:0}
+}
 .sheet{
   --cells:var(--grip) var(--day) minmax(0,1fr) var(--money) var(--memo) var(--menu);
   --extra:0px;display:flex;flex-direction:column;min-inline-size:0;
